@@ -1,112 +1,166 @@
 /* No colours here: they are all in themes.css. */
 *{box-sizing:border-box;min-width:0;scrollbar-color:var(--outline) transparent}[hidden]{display:none!important}html,body{height:100%}
-body{margin:0;position:relative;overflow:hidden;display:flex;color:var(--ink);font:16px/1.4 var(--font)}
-header{display:flex;align-items:center;gap:10px;background:var(--field);color:var(--on-field);padding:6px 8px 6px 18px;font-size:19px}header b{margin-right:auto}header button{background:none;border-color:transparent;color:var(--on-field)}
-footer{font-size:9px;line-height:1.3;color:var(--soft);padding:5px 18px 6px;text-align:center}
-/* The tab is 52px wide and 236px tall; background.js cuts the frame to the same shape. */
-#panel{flex:1;height:100%;display:flex;flex-direction:column;background:var(--paper);border:3px solid var(--field);border-right:0;border-radius:14px 0 0 14px;overflow:hidden}
+body{margin:0;position:relative;overflow:hidden;display:flex;justify-content:flex-end;color:var(--ink);font:16px/1.4 var(--font)}
+
+/* ---------- The tab and the panel ---------- */
+/* The tab is 52px wide and 236px tall; background.js shows only the part of the frame they cover. --w and --h are their size, from overlay.js. Sizes inside the panel are measured
+   from the panel itself (cqw, cqh, @container), so the tab never has to be subtracted. */
+#shell{flex:none;width:calc(var(--w,492px) - 52px);height:var(--h,660px);max-height:100%;align-self:center;background:var(--paper);border:3px solid var(--field);border-right:0;border-radius:14px 0 0 14px;overflow:hidden}
+#panel{height:100%;container:panel/size;position:relative;display:flex;flex-direction:column}
+html{--ease:cubic-bezier(.22,1,.36,1);--spring:linear(0,0.057,0.179,0.32,0.454,0.572,0.67,0.749,0.811,0.86,0.896,0.924,0.945,0.96,0.971,0.98,0.986,0.99,0.993,0.995,0.997,0.998,0.999,1,1)} /* a spring with no bounce */
 #tab{flex:none;width:52px;height:236px;align-self:center;display:flex;flex-direction:column;background:var(--field);border-radius:14px 0 0 14px;overflow:hidden}
 #tab button{border:0;border-radius:0;background:none;color:var(--on-field);padding:0}#tab button:hover{background:color-mix(in srgb,var(--on-field) 12%,transparent)}#tab :focus-visible{outline-color:var(--on-field);outline-offset:-4px}
-#open{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:grab;touch-action:none;user-select:none}#open:active{cursor:grabbing}#open>b{font-size:24px;line-height:1.2}
-#state{writing-mode:vertical-rl;transform:rotate(180deg);font-size:17px;letter-spacing:.03em;white-space:nowrap;flex:1;min-height:0;overflow:hidden;text-align:center}
-#dot{position:absolute;right:7px;top:8px;width:11px;height:11px;border-radius:50%;background:var(--alert)}
-#track{position:absolute;left:0;top:0;bottom:0;width:5px;background:color-mix(in srgb,var(--on-field) 25%,transparent)}#track i{position:absolute;bottom:0;width:100%;background:var(--alert)}
-.alone #tab{display:none}.alone #panel{border:0;border-radius:0}
-main{flex:1;overflow:auto;padding:16px 18px;display:grid;align-content:start}
+#open{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:grab;touch-action:none;user-select:none}#open:active{cursor:grabbing}#open>b{line-height:1}#open>b .icon{width:18px;height:18px}
+#state{writing-mode:vertical-rl;transform:rotate(180deg);font:700 18px/1.2 Fraunces,Georgia,serif;letter-spacing:.01em;white-space:nowrap;flex:1;min-height:0;overflow:hidden;text-align:center}
+#ring{flex:none;display:flex;padding:4px;margin-top:6px;border-radius:13px}#ring.busy{background:conic-gradient(var(--alert) calc(var(--p,0)*1turn),color-mix(in srgb,currentColor 28%,transparent) 0)}#ring.busy .logo{animation:working 1.4s ease-in-out infinite alternate}@keyframes working{to{background:color-mix(in srgb,var(--alert) 45%,var(--logo))}}
+.ready #ring{background:var(--alert);animation:arrive .5s var(--ease)}@keyframes arrive{0%{transform:scale(.8)}55%{transform:scale(1.1)}}
+#dot{position:absolute;right:3px;top:3px;width:13px;height:13px;border-radius:50%;background:var(--alert);border:2px solid var(--field);display:grid;place-items:center}#dot[hidden]{display:none}#dot .icon{display:none}.ready #dot{width:19px;height:19px;right:0;top:0;color:var(--field)}.ready #dot .icon{display:block;width:10px;height:10px}
+.alone #tab,.alone .edge,.peek .edge{display:none}
+/* Tab shapes (chosen in Settings). The tab stands against the panel in a column 52px wide, so a narrow one sits to the right of it. */
+[data-tab=b] #tab,[data-tab=c] #tab{width:52px;height:52px}[data-tab=b] #open,[data-tab=c] #open{justify-content:center;gap:9px;flex-direction:row;align-items:center}
+[data-tab=b] :is(#turn,#state),[data-tab=c] :is(#turn,#state){display:none}
+[data-tab=b] #ring,[data-tab=c] #ring{margin:0}[data-tab=b] #open .logo,[data-tab=c] #open .logo{width:36px;height:36px}
+/* C: the name slides out to the left of the knight. */
+[data-tab=c] #tab{transition:width .25s var(--ease),margin-left .25s var(--ease)}[data-tab=c] #tab.out{width:160px;margin-left:-108px}[data-tab=c] #tab.out #open{justify-content:flex-start;padding-left:4px}[data-tab=c] #tab.out #state{display:block;writing-mode:horizontal-tb;transform:none;flex:none;font-size:16px}
+/* D: slim, no arrow. */
+[data-tab=d] #tab{width:34px;height:176px;margin-left:18px;border-radius:11px 0 0 11px}[data-tab=d] #turn{display:none}[data-tab=d] #open .logo{width:24px;height:24px;border-radius:7px}[data-tab=d] #ring{padding:3px;margin-top:2px;border-radius:10px}[data-tab=d] #state{font-size:15px}[data-tab=d] #dot{right:0;top:0;width:11px;height:11px}[data-tab=d] .ready #dot{width:16px;height:16px}[data-tab=d] .ready #dot .icon{width:8px;height:8px}
+/* F: light, like the panel, with an edge in the accent colour. */
+[data-tab=f] #tab{width:50px;height:210px;margin-left:2px;background:var(--paper);border:2.5px solid var(--accent);border-right:0}[data-tab=f] #tab button{color:var(--ink)}[data-tab=f] #tab button:hover{background:color-mix(in srgb,var(--accent) 12%,transparent)}[data-tab=f] #turn{display:none}[data-tab=f] #open .logo{--logo:var(--tile);--solid:var(--tile);width:34px;height:34px}[data-tab=f] #ring{margin-top:2px}[data-tab=f] #dot{border-color:var(--paper);right:1px;top:0}
+[data-tab=f] #tab :focus-visible{outline-color:var(--ink)}
+@media(prefers-reduced-motion:reduce){[data-tab=c] #tab{transition:none}#ring,#ring .logo{animation:none!important}}
+#site{flex:none;padding:0;border:0;min-height:0;display:flex}header #site{padding:0;min-height:0}header #site:hover{background:none}.alone #site{cursor:default}.alone #shell{flex:1;height:100%;border:0;border-radius:0}
+/* The small panel is as tall as what is in it. */
+.peek #shell{height:auto;min-height:min(660px,100%)}.peek #panel{height:auto;min-height:min(654px,100vh - 6px);max-height:calc(100vh - 6px);container-type:inline-size}.peek .mid{margin-block:auto}.peek main:has(>.mid){align-content:center}
+/* Edges to drag. The right side stays on the edge of the screen. */
+.edge{position:absolute;z-index:2;touch-action:none;--x:calc(100% - var(--w,492px) + 52px);--y:calc(50% - var(--h,660px)/2)}.left.edge{left:var(--x);top:var(--y);bottom:calc(var(--y) + 24px);width:11px;cursor:ew-resize}.bottom.edge{left:calc(var(--x) + 24px);right:0;bottom:var(--y);height:11px;cursor:ns-resize}.corner{left:var(--x);bottom:var(--y);width:26px;height:26px;border-bottom-left-radius:14px;cursor:nesw-resize;background:linear-gradient(45deg,var(--field) 0 9px,transparent 9px 12px,var(--field) 12px 14px,transparent 14px)}
+.left.edge:hover,.bottom.edge:hover{background:color-mix(in srgb,var(--alert) 50%,transparent)}
+
+/* ---------- The header: buttons keep their size and never overlap ---------- */
+header{flex:none;display:flex;align-items:center;gap:4px;padding:6px 8px 4px 16px;font-size:18px}header>b{flex:1 1 auto;font:700 19px/1.2 Fraunces,Georgia,serif;letter-spacing:.01em;margin-left:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header button{flex:none;background:none;border-color:transparent;padding:8px 11px;white-space:nowrap;font-size:16px}header button:hover{border-color:transparent;background:var(--zone)}header #back{color:var(--won);padding-inline:9px}header #back .icon,header #done .icon{margin-right:.35em}#sizes{flex:none;display:flex;margin:0 2px;background:var(--zone);border-radius:9px}header #sizes button{padding:0;width:34px;min-height:36px}header #sizes button:hover:not(:disabled){background:var(--current)}
+.logo{width:32px;height:32px;flex:none;background:var(--logo);border-radius:9px;padding:2px}header .logo{--solid:var(--tile);background:var(--tile)}
+#done{display:none}.settings #done{display:block}.settings #back,.settings #import,.settings #refresh,.settings #cog{display:none}
+@container panel (max-width:700px){#import span,#refresh span{display:none}header #import .icon,header #refresh .icon{margin:0}}
+footer{font-size:9px;line-height:1.3;color:var(--soft);padding:5px 18px 6px;text-align:center}.peek footer,body:has(.two) footer{display:none} /* the credits are in Settings too */
+
+/* ---------- Parts used on every screen ---------- */
+main{flex:1;overflow:auto;padding:16px 18px;display:grid;align-content:start}h1{font-size:23px;margin:0}
 button,input,textarea{font:inherit;min-height:44px;border-radius:9px;border:1.5px solid var(--line);background:var(--card);color:inherit;padding:8px 14px}button{font-weight:650;cursor:pointer}button:hover{border-color:var(--accent)}button:disabled{opacity:.45;cursor:default}.go{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-.two{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:22px;align-items:start}.two>.b{position:sticky;top:0;max-width:calc(100vh - 146px)}.side{display:flex;flex-direction:column;gap:14px}
-.board{display:block;width:100%;aspect-ratio:1;border-radius:5px;user-select:none}h1{font-size:23px;margin:0}
-.rings{display:flex;justify-content:space-around;text-align:center;font-weight:650}.rings canvas{width:104px;display:block;margin:0 auto 4px}
-.row{display:flex;gap:9px}.row>*{flex:1}.row>.sq{flex:0 0 44px;padding:0}.row>.skip{flex:0 0 auto;padding:8px 12px}.row>.wide{padding:0}.chip{display:flex;gap:9px;align-items:center;justify-content:center;background:var(--zone);border-radius:10px;height:54px;font-size:22px;font-weight:700}.chip i,.tag{font-style:normal;display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;border-radius:17px;color:var(--on-field);font-size:16px;font-weight:700}
-.graph{display:block;width:100%;border-radius:7px;cursor:ew-resize;touch-action:none;user-select:none}
-.mini{border:4px solid;border-radius:9px;overflow:hidden}.pair b{display:flex;gap:7px;align-items:center;margin-bottom:5px;font-size:16px;line-height:1.15;min-height:38px}.pair span{display:block;text-align:center;font-weight:650;margin-top:6px}
-.drop{height:26px;border-radius:7px;background:var(--graph-foe);display:flex;overflow:hidden}  .drop i{background:var(--graph-you)}.drop b{background:var(--lost)}.dropt{display:flex;justify-content:space-between;align-items:baseline;font-weight:700;font-size:20px;margin-top:5px}.dropt small{color:var(--soft);font-weight:500;font-size:14px}
+/* Timings and curves follow transitions.dev: press, toggle, accordion, tabs, text swap, staggered reveal, page change, progress. */
+button{transition:scale .15s var(--ease),background-color .2s,border-color .2s,color .2s}button:hover{transition-duration:.15s,.12s,.12s,.12s}button:active:not(:disabled){scale:.97;transition-duration:.08s}header button:active:not(:disabled){scale:.93}
+.icon{width:1.1em;height:1.1em;flex:none;vertical-align:-.18em}button>.icon:not(:only-child){margin:0 .4em}button>.icon:first-child:not(:only-child){margin-left:0}button>.icon:last-child:not(:only-child){margin-right:0}
+.label{width:20px;height:20px;flex:none;display:block}
+.row{display:flex;gap:9px}.row>*{flex:1}.row>.sq{flex:0 0 44px;padding:0}.row>.skip{flex:0 0 auto;padding:8px 12px}.row>.wide{padding:0}.sum .row button{padding-inline:8px;white-space:nowrap}
+.field{position:relative}.over{position:absolute;inset:var(--frame-size);pointer-events:none}.over canvas{position:absolute;left:0;top:0;width:12.5%;height:12.5%}
+.board{display:block;width:100%;aspect-ratio:1;border-radius:5px;user-select:none}
+.graph{flex:none;height:84px;background:var(--graph-foe);overflow:hidden;border-radius:7px;border:1px solid var(--graph-line);cursor:ew-resize;touch-action:none;user-select:none}.graph svg{display:block;pointer-events:none}
+.rings{display:flex;justify-content:space-around;text-align:center;font-weight:650}.rings canvas{width:104px;display:block;margin:0 auto 4px}.rings small{display:block;color:var(--soft);font-weight:500;font-size:14px}
+.what{text-align:center;color:var(--soft);font-size:14px}.what b{color:var(--ink);font-size:16px}
+.kinds{--row:26px;display:flex;flex-direction:column}.kind{flex:1 1 var(--row);max-height:36px;display:grid;grid-template-columns:24px 1fr 22px 76px 1fr 24px;gap:8px;align-items:center}.kind .label{width:22px;height:22px}.kind small{font-weight:650;font-size:14px;line-height:22px;white-space:nowrap}.kind span{height:14px;display:flex}.kind .l{justify-content:end}.kind u{border-radius:4px;display:block}.kind>b{line-height:22px}.kind>b:last-child{text-align:right}
+.numbers{display:flex;flex-direction:column}.numbers .kinds{flex:1}
+.extra{overflow:clip;min-height:0;transition:flex .38s var(--ease),opacity .3s var(--ease),filter .3s var(--ease),visibility .38s}.numbers:not(.open) .extra{filter:blur(2px);flex:0 0 0px;opacity:0;visibility:hidden}.more .icon{transition:transform .3s var(--ease)}.open .more .icon{transform:scaleY(-1)}
+.untimed{text-align:center;color:var(--soft);font-size:13px;margin-top:-6px}
+.more{flex:none;min-height:26px;height:26px;padding:0;margin-top:2px;border-color:transparent;background:none;color:var(--soft)}.more:hover{background:var(--zone);border-color:transparent}.more .icon{width:18px;height:18px}
+.mid{max-width:440px;margin:min(12vh,90px) auto 0;display:flex;flex-direction:column;gap:14px;text-align:center;width:100%}.peek .mid{margin-top:12px}
+.bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--accent);width:0;border-radius:6px;transition:width .4s var(--ease)}.wait i{width:30%;border-radius:6px;animation:sweep 1.4s ease-in-out infinite}@keyframes sweep{from{transform:translateX(-100%)}to{transform:translateX(335%)}}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}.list button{display:flex;gap:12px;align-items:center;text-align:left;padding:9px}.list .board{width:84px;flex:none}.list small{display:block;font-weight:500;color:var(--soft)}.won{color:var(--won)}.lost{color:var(--lost)}
+.name{font-size:19px;min-height:64px;overflow-wrap:anywhere}textarea{width:100%;font-size:14px}details{text-align:left}summary{cursor:pointer;font-weight:650;padding:10px 0}
+.auto{display:flex;align-items:center;gap:12px;padding:10px 2px 0;border-top:1px solid var(--line);font-weight:650;cursor:pointer}.auto small{display:block;color:var(--soft);font-weight:500;font-size:13px}
+.auto input{appearance:none;flex:none;position:relative;width:44px;height:26px;min-height:0;padding:0;border:0;border-radius:13px;background:var(--off);cursor:pointer;transition:background .15s}.auto input::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:var(--card);transition:left .35s cubic-bezier(.34,1.35,.64,1)}.auto input:checked{background:var(--accent)}.auto input:checked::after{left:21px}
+
+/* ---------- A board with the players and the evaluation beside it, and everything else in the side column ---------- */
+/* --board is as large as the panel allows. Where it is wide, the header sits over the side column, so the board gets the full height. */
+main{--side:clamp(300px,30cqw,400px);--strip:32px;--top:44px;--gap:24px} /* --top is above the board, beside the header; --strip is below it */
+main:has(.two){padding:12px 16px 12px 14px;overflow:hidden;align-content:stretch;grid-template-rows:minmax(0,1fr)}
+.b{display:flex;gap:10px;align-items:center}.col{width:var(--board)}.b .board{width:var(--board);padding:var(--frame-size);background:var(--frame);border-radius:calc(5px + var(--frame-size))}
+.strip{height:var(--strip);flex:none}.strip:first-child{height:var(--top)}.strip{display:flex;align-items:center;gap:10px;font-size:15px}.strip b{font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.strip span{flex:none;display:flex;align-items:center}.strip canvas{width:26px;height:26px;margin-left:-3px}.strip canvas.same{margin-left:-14px}.strip i{font-style:normal;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.eval{flex:none;align-self:flex-start;margin-top:var(--top);position:relative;width:34px;height:var(--board);border-radius:7px;background:var(--eval-foe);overflow:hidden}.eval i,.eval b{position:absolute;left:0;right:0}.eval i{transition:height .25s,bottom .25s}.was{bottom:0;background:var(--eval-you)}.down{background:var(--eval-down)}.up{background:var(--eval-up)}
+.eval b{top:0;bottom:0;display:grid;align-items:end;justify-items:center;padding-bottom:5px;font-size:12px;font-variant-numeric:tabular-nums;color:var(--eval-you-ink);transition:clip-path .25s}.eval .light{color:var(--eval-foe-ink)}
+.two{--board:min(100cqh - 24px - var(--top) - var(--strip),100cqw - 74px - var(--gap) - var(--side));display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--gap);height:100%}
+.two>.b{align-self:start}.two>.b:not(:has(.eval)){padding-left:44px} /* the board stays where it was when there is no bar */
+.side{display:flex;flex-direction:column;gap:14px}.two>.side{min-height:0;padding-top:44px}.sum>.side{justify-content:space-between}
+.peek .side{gap:11px}.peek .rings canvas{width:80px}.peek .graph{flex:1 0 64px}.peek .sum>.side,.peek .blank{min-height:567px}.peek .blank{justify-content:space-between}.peek .work{margin-block:auto}.peek .two{display:block;height:auto}.peek .two>.b{display:none}.peek .two>.side{padding-top:0}.peek main:has(.two){padding:16px 18px;display:block;overflow:auto;scrollbar-width:none} /* its bar would narrow the graph and upset the fitting */
+
+/* ---------- One move ---------- */
+/* One outline around everything about the move: its name, the better move and the list. Only the list scrolls. */
+.card{flex:1 1 0;min-height:0;display:flex;flex-direction:column;border:1.5px solid var(--outline);border-radius:12px;background:var(--card);overflow:hidden}
+.about,.detail{display:grid;gap:8px;align-content:start;background:var(--card)}.about{flex:none;padding:12px 14px 14px;position:relative;z-index:3}
+/* The details lie over the top of the list (see unfold in overlay.js). */
+.card{position:relative}.detail{position:absolute;top:var(--head);left:0;right:0;z-index:2;padding:0 14px 14px;border-bottom:1px solid var(--outline)}.detail:empty{display:none}
+.meta{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--soft);font-size:14px;font-weight:600;min-height:26px}.meta>span:first-child{white-space:pre;overflow:hidden;text-overflow:ellipsis}.head h1{font-size:23px;line-height:1.2;letter-spacing:-.01em;margin-top:6px}
+.pill{flex:none;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:var(--ink)}.pill .label{width:26px;height:26px}
+.cost{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px}.cost b{font-size:17px;font-weight:600;line-height:1.25}.cost button{flex:none}
+.could{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--better);color:var(--better-ink);border-radius:10px;padding:8px 8px 8px 12px}.could b{font-size:14px;line-height:1.25}.could div{flex:none;display:flex;gap:6px}.could button{white-space:nowrap}
+.list-moves{border-top:1px solid var(--outline);flex:1 1 0;min-height:0;overflow-y:auto;position:relative;scrollbar-color:auto;padding-right:2px}.list-moves::-webkit-scrollbar{width:12px}.list-moves::-webkit-scrollbar-track{margin:calc(var(--over,0px) + 4px) 0 4px}.list-moves::-webkit-scrollbar-thumb{border:3px solid transparent;border-radius:6px;background:var(--outline) content-box}.list-moves>i{display:block}.rows{position:relative;will-change:transform}
+.turn{display:grid;grid-template-columns:32px 1fr 1fr;align-items:center}.turn:nth-child(odd){background:var(--stripe)}.turn small{text-align:right;padding-right:6px;color:var(--soft)}
+.turn button{display:flex;align-items:center;gap:6px;min-height:36px;border:0;border-radius:6px;padding:2px 6px;background:none;font-size:15px;text-align:left;white-space:nowrap}.turn button:not([aria-current]):hover{background:var(--zone)}.turn button{position:relative;z-index:1}.here{position:absolute;left:0;top:0;border-radius:6px;background:var(--current);pointer-events:none;transition:transform .28s var(--ease),width .28s var(--ease),opacity .15s}.turn canvas{width:24px;height:24px;flex:none}.turn :focus-visible{outline-offset:-3px}
+.turn .label{margin-left:auto}.turn time{margin-left:auto;color:var(--soft);font-size:12px;font-weight:500;font-variant-numeric:tabular-nums}.turn time+.label{margin-left:0}
+.steer{display:grid;gap:12px}
+
+/* ---------- Watch why, and Try it ---------- */
+.said{font-size:20px;font-weight:700;text-align:center;padding:12px;border-radius:10px;background:var(--zone)}.said .icon{margin-right:.4em}
 .frames{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.frames button{padding:0;border:4px solid var(--line);overflow:hidden;position:relative;min-height:0}.frames button[aria-current]{border-color:var(--accent)}.frames em{position:absolute;left:0;top:0;background:var(--soft);color:var(--paper);font-style:normal;width:26px;height:26px;border-radius:0 0 8px 0;font-size:14px;line-height:26px}.frames [aria-current] em{background:var(--accent);color:var(--on-accent)}
 .tally{display:flex;align-items:center;justify-content:space-between;background:var(--zone);border-radius:9px;min-height:46px;padding:0 10px;font-weight:650;font-size:14px}.tally div{display:flex;flex-wrap:wrap;justify-content:end}.tally canvas{width:25px;height:28px}
-.mid{max-width:440px;margin:min(12vh,90px) auto 0;display:flex;flex-direction:column;gap:14px;text-align:center;width:100%}.bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--alert);width:0}
-.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}.list button{display:flex;gap:12px;align-items:center;text-align:left;padding:9px}.list .board{width:84px;flex:none}.list small{display:block;font-weight:500;color:var(--soft)}.won{color:var(--won)}.lost{color:var(--lost)}
-.said{font-size:20px;font-weight:700;text-align:center;padding:12px;border-radius:10px;background:var(--zone)}textarea{width:100%;font-size:14px}details{text-align:left}summary{cursor:pointer;font-weight:650;padding:10px 0}
-.tag{flex:none;width:28px;min-width:28px;height:28px;font-size:15px}.tag.big{width:46px;min-width:46px;height:46px;border-radius:23px;font-size:24px}.title{display:flex;gap:12px;align-items:center;min-height:62px}.title small{color:var(--soft);font-size:14px;font-weight:600}.title h1{line-height:1.15}.side .side{gap:12px}.kinds{display:grid;gap:4px}.kind{display:grid;grid-template-columns:24px 1fr 28px 62px 1fr 24px;gap:8px;align-items:center}.kind small{font-weight:650;font-size:14px}.kind span{height:14px;display:flex}.kind .l{justify-content:end}.kind u{border-radius:4px;display:block}.kind>b:last-child{text-align:right}
-.name{font-size:19px;min-height:64px;overflow-wrap:anywhere}.wait i{width:30%;border-radius:6px;animation:slide 1.8s ease-in-out infinite alternate}@keyframes slide{to{margin-left:70%}}@media(prefers-reduced-motion:reduce){.wait i{animation:none}}
-.two:has(.panel){grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}.panel{height:calc(100vh - 146px);min-height:430px}.panel>*{flex:none}
-.list-moves{border-top:1px solid var(--outline);flex:1 1 0!important;min-height:96px;overflow-y:auto;position:relative}
-.turn{display:grid;grid-template-columns:34px 1fr 1fr;align-items:center}.turn:nth-child(odd){background:var(--stripe)}.turn small{text-align:right;padding-right:8px;color:var(--soft)}
-.turn button,.better button{display:flex;align-items:center;gap:5px;min-height:32px;border:0;border-radius:6px;padding:2px 6px;background:none;font-size:15px;text-align:left}.turn button:hover,.better button:hover{background:var(--zone)}.list-moves [aria-current]{background:var(--current)}
-.list-moves canvas{width:23px;height:23px;flex:none}.list-moves i{flex:none;width:20px;min-width:20px;height:20px;font-size:12px}.list-moves :focus-visible{outline-offset:-3px}
-.better{margin:0 8px 4px 44px;padding-left:8px;border-left:3px solid var(--better-line)}
-.about{display:grid;gap:14px;align-content:start}.steer{display:grid;gap:12px}
-.meta{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--soft);font-size:14px;font-weight:600;white-space:pre-wrap;min-height:28px}.head h1{font-size:27px;line-height:1.2;letter-spacing:-.01em;margin-top:4px}.pill{font-weight:700;padding:3px 12px;border-radius:6px;white-space:nowrap}
-.eval{position:relative;height:38px;border-radius:7px;background:var(--eval-foe);overflow:hidden}.eval i,.eval b{position:absolute;top:0;bottom:0}.eval i{transition:width .25s,left .25s}.was{left:0;background:var(--eval-you)}.down{background:var(--eval-down)}.up{background:var(--eval-up)}
-.eval b{left:0;right:0;display:grid;place-items:center;font-size:18px;color:var(--eval-you-ink);transition:clip-path .25s}.eval .light{color:var(--eval-foe-ink)}
-.what{text-align:center;color:var(--soft);font-size:14px}.what b{color:var(--ink);font-size:16px}
-/* Edges to drag. The right side stays on the edge of the screen. */
-.edge{position:absolute;z-index:2;touch-action:none}.left.edge{left:52px;top:0;bottom:24px;width:11px;cursor:ew-resize}.bottom.edge{left:76px;right:0;bottom:0;height:11px;cursor:ns-resize}.corner{left:52px;bottom:0;width:26px;height:26px;border-bottom-left-radius:14px;cursor:nesw-resize;background:linear-gradient(45deg,var(--field) 0 9px,transparent 9px 12px,var(--field) 12px 14px,transparent 14px)}
-.left.edge:hover,.bottom.edge:hover{background:color-mix(in srgb,var(--alert) 50%,transparent)}.alone .edge,.peek .edge{display:none}
-.cost{display:flex;justify-content:space-between;align-items:center;gap:12px;border-left:5px solid;padding-left:12px}.cost b{font-size:19px;line-height:1.25}.cost button{flex:none;min-height:40px;padding:6px 14px}
-.detail{display:grid;gap:14px}.detail:empty{display:none}
-.could{background:var(--better);border-radius:12px;padding:12px 14px 14px;display:grid;grid-template-columns:148px 1fr;gap:10px 16px;align-items:center}.could h2{grid-column:1/-1;margin:0;font-size:14px;font-weight:700;color:var(--better-ink)}.could>div{display:grid;gap:8px}.could b{font-size:18px;line-height:1.2}.could button.mini{padding:0;border:3px solid var(--better-line);border-radius:8px;overflow:hidden}.could .row{flex-wrap:wrap}.could .row button{padding:6px 10px;min-height:40px;white-space:nowrap}
-.turn time{margin-left:auto;color:var(--soft);font-size:13px;font-weight:500;font-variant-numeric:tabular-nums}.rings small{display:block;color:var(--soft);font-weight:500;font-size:14px}
-/* The board is as tall as the window allows. */
-.two{grid-template-columns:minmax(0,min(calc(100vh - 146px),56%)) minmax(0,1fr)!important;gap:28px}
-@media(min-width:1400px){.two:not(:has(.panel)) .side{max-width:640px}}
-@media(max-height:820px) and (max-width:1399px){.panel,.about,.detail{gap:10px!important}.could{grid-template-columns:112px 1fr;padding:9px 12px 11px;gap:7px 14px}.could>div{gap:5px}.head h1{font-size:24px;margin-top:0}}
-@media(prefers-reduced-motion:reduce){.eval i,.eval b{transition:none}}
-@media(max-width:700px){.two>.b{position:static}.row{flex-wrap:wrap}.two{grid-template-columns:minmax(0,1fr)!important}}
 
-/* Peeking: the numbers without the board. */
-.peek .two{grid-template-columns:minmax(0,1fr)!important}.peek .two>.b,.peek footer{display:none}
-/* When the panel is made small, buttons wrap instead of squeezing. */
-.turn button{white-space:nowrap}.could .row button{flex:1 1 auto}
-@media(max-width:1000px){.steer .row{flex-wrap:wrap}.steer .wide{flex:1 0 48px}.steer .skip{flex:1 1 100%}.could{grid-template-columns:96px 1fr}.could b{font-size:16px}.cost b{font-size:17px}.head h1{font-size:22px}.turn time{display:none}.turn{grid-template-columns:28px 1fr 1fr}}
-/* Before a review: the same numbers, not known yet. */
+/* ---------- Settings and the screen before a review ---------- */
 .blank{width:100%;max-width:480px;margin:0 auto}.blank .kind>b{color:var(--soft)}.work{display:grid;gap:10px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
-.auto{display:flex;align-items:center;gap:12px;padding:10px 2px 0;border-top:1px solid var(--line);font-weight:650;cursor:pointer}.auto small{display:block;color:var(--soft);font-weight:500;font-size:13px}
-.auto input{appearance:none;flex:none;position:relative;width:44px;height:26px;min-height:0;padding:0;border:0;border-radius:13px;background:var(--off);cursor:pointer;transition:background .15s}.auto input::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:var(--card);transition:left .15s}.auto input:checked{background:var(--accent)}.auto input:checked::after{left:21px}
-header button{white-space:nowrap}.peek header{gap:4px;font-size:17px}.peek header b{font-size:19px}.peek header button{padding:8px 11px}.peek #refresh span{display:none}
-.peek .mid{margin-top:12px}
-/* The move screen always fits the panel. Only the move list scrolls, inside its own box. */
-main:has(.panel){overflow:hidden;align-content:stretch;grid-template-rows:minmax(0,1fr)}.two:has(.panel){height:100%;align-items:stretch}.two:has(.panel)>.b{align-self:start}
-.panel{height:100%;min-height:0}.panel .list-moves{min-height:64px}.panel .about{flex:0 1 auto;min-height:0;overflow:hidden auto}
-/* One outline around everything about the move: its name, the evaluation, the better move and the list. */
-.panel>.card{flex:1 1 0;min-height:0;display:flex;flex-direction:column;border:1.5px solid var(--outline);border-radius:12px;background:var(--card);overflow:hidden}.card .about{padding:12px 14px 14px}
-@media(max-width:700px),(max-height:720px){
-main:has(.panel){padding:12px 18px}body:has(.panel) footer,.could .mini{display:none}.panel,.panel .about,.panel .detail,.steer{gap:10px}.head h1{font-size:22px;margin-top:0}.eval{height:34px}
-.could{display:block;padding:8px 12px 10px}.could h2{margin-bottom:4px}.could>div{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}.could b{flex:1 1 130px;font-size:16px}.could span{display:none}.could .row{flex:0 1 auto;flex-wrap:nowrap}}
-@media(max-width:700px){
-.two:has(.panel){grid-template-rows:auto minmax(0,1fr);gap:12px}.two:has(.panel)>.b{justify-self:center;width:min(100%,max(170px,calc(100vh - 500px)))}
-.steer .row{flex-wrap:nowrap}.steer .wide{flex:1 1 48px}.steer .skip{flex:0 0 auto}}
-/* The overview never scrolls either. In a narrow or tall panel the board sits on top and takes the height the numbers
-   leave it, up to the full width. Height left over after that is shared out between the numbers. */
-@media(max-width:700px),(max-aspect-ratio:4/5){
-body:not(.peek) main:has(.two .rings){overflow:hidden;align-content:stretch;grid-template-rows:minmax(0,1fr)}
-body:not(.peek) .two:has(.rings){height:100%;grid-template:minmax(0,calc(100vw - 91px)) 1fr/minmax(0,1fr)!important;gap:12px}body:not(.peek) .two:has(.rings)>.side{max-width:none;align-self:stretch;justify-content:space-between}
-body:not(.peek) .two:has(.rings)>.b{height:100%;max-width:none;container-type:size}body:not(.peek) .two:has(.rings)>.b>.board{width:min(100cqw,100cqh);margin:0 auto}@container (max-height:90px){body:not(.peek) .two:has(.rings)>.b>.board{display:none}}}
-@media(max-width:700px) and (max-height:720px){body:not(.peek) .two:has(.rings){grid-template-rows:0 1fr!important;gap:0}}
-@media(max-width:700px) and (max-height:760px){.panel .list-moves{display:none}.two:has(.panel)>.b{width:min(100%,max(170px,calc(100vh - 400px)))}}
-/* Buttons answer the moment they are pressed. */
-main button,header button{transition:transform .1s ease-out,border-color .15s}main button:active:not(:disabled),header button:active{transform:scale(.97)}
-@media(prefers-reduced-motion:reduce){main button,header button{transition:none}main button:active:not(:disabled),header button:active{transform:none}}
-@media(max-height:760px){body:has(.rings) footer{display:none}body:not(.peek) .side:has(.rings){gap:9px}body:not(.peek) .rings canvas{width:84px}}
-.peek main:has(.rings){scrollbar-width:none} /* its bar would narrow the graph and upset the fitting */
-/* The better move: one line that opens in place in the narrow panel, the whole box where there is room. */
-.could .more{display:none}
-@media(max-width:700px){.could .more{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;background:none;border:0;padding:8px 12px;color:var(--better-ink);text-align:left}.could .more span{display:block}.could .more i{font-style:normal}.inline .could .more .icon{transform:rotate(180deg)}
-.could{padding:0}.could h2,body:not(.inline) .could>div,body:not(.inline) .detail:has(.could) .cost{display:none}.inline .could>div{padding:0 12px 10px}}
-@media(max-width:700px){.steer{margin-top:auto}}@media(max-width:700px) and (max-height:1040px){.inline .panel .list-moves{display:none}} /* opened in place, it takes the room of the moves */
-/* Symbols sit on the text's line and take its colour. The logo is the white knight on a tile. */
-.icon{width:1.1em;height:1.1em;flex:none;vertical-align:-.18em}button>.icon:not(:only-child){margin:0 .4em}button>.icon:first-child:not(:only-child){margin-left:0}button>.icon:last-child:not(:only-child){margin-right:0}
-.tag .icon{width:62%;height:auto}.pill{display:inline-flex;align-items:center;gap:6px}.said .icon{margin-right:.4em}.list-moves .tag .icon{width:13px;height:13px}
-.logo{width:34px;height:34px;flex:none;background:var(--logo);border-radius:9px;padding:3px}#open .logo{width:32px;height:32px;margin-top:9px}#open>b{line-height:1}#open>b .icon{width:18px;height:18px}.peek #refresh .icon{margin:0}
-.peek header .logo{margin-right:6px}
-/* The header. Buttons keep their size and never overlap; where it is narrow, some show only their symbol. */
-header>b{flex:1 1 auto;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}header button{flex:none}
-@media(max-width:700px){header{gap:4px;padding-right:6px}header button{padding:8px 11px}header .logo{margin-right:6px}#import span,#refresh span{display:none}header #import .icon,header #refresh .icon{margin:0}}
-#done{display:none}.settings #done{display:block}.settings #back,.settings #import,.settings #refresh,.settings #cog{display:none}
-/* Settings. A theme tile wears its own theme. */
-.set{width:100%;max-width:480px;margin:0 auto;display:grid;gap:18px}.set h2{font-size:15px;margin:0 0 8px}.set .auto{border:0;padding:0}.set .who{display:flex;justify-content:space-between;align-items:center;gap:12px}.set .who span{overflow-wrap:anywhere}.set .who small,.set .by{color:var(--soft);font-size:13px;font-weight:500}.set .who small{display:block}.set>*+*{border-top:1px solid var(--line);padding-top:16px}
-.themes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.themes button{padding:0;overflow:hidden;background:var(--paper);color:var(--ink);border:2px solid var(--line);font-size:14px}.themes button[aria-checked=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}.themes i{display:flex;height:34px;background:var(--field)}.themes u{flex:1;margin:9px 0;background:var(--board-light)}.themes u:nth-child(odd){background:var(--board-dark)}.themes u:first-child{margin-left:9px}.themes u:last-child{margin-right:9px}.themes span{display:flex;justify-content:center;align-items:center;gap:6px;padding:8px}
-/* The big board's frame, for themes that have one, and the way back to the overview in the header. */
-.two>.b>.board{padding:var(--frame-size);background:var(--frame);border-radius:calc(5px + var(--frame-size))}header #back{background:var(--accent);color:var(--on-accent)}
-.could{color:var(--better-ink)}.themes button:first-child{grid-column:1/-1}.themes button{min-height:0}
-@media(max-width:700px),(max-height:720px){.card .about{padding:5px 10px 7px}.panel .about,.panel .detail{gap:8px}}
-@media(max-width:700px) and (max-height:760px){.panel>.card{flex:0 1 auto}}@media(max-width:700px) and (max-height:1040px){.inline .panel>.card{flex:0 1 auto}}
+.set{width:100%;max-width:480px;margin:0 auto;display:grid;gap:18px}.set h2{font-size:15px;margin:0 0 8px}.set .auto{border:0;padding:0}.set .who{display:flex;justify-content:space-between;align-items:center;gap:12px}.set .who span{overflow-wrap:anywhere}.set .who small,.set .by{color:var(--soft);font-size:13px;font-weight:500}.set .who small{display:block}.set .auto+.auto{margin-top:12px}.shapes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.shapes button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 2px;min-height:0;font-size:11px;font-weight:600;line-height:1.2;text-align:center}.shapes button[aria-checked=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}.mini{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:14px;height:48px;border-radius:5px 0 0 5px;background:var(--field)}.mini u{width:8px;height:8px;border-radius:2px;background:var(--logo)}.mini s{width:3px;height:22px;border-radius:2px;background:var(--on-field);opacity:.8}.mini-b,.mini-c{height:14px;margin:17px 0}.mini-b s{display:none}.mini-c s{position:absolute;display:none}.mini-c{position:relative}.mini-c::before{content:'';position:absolute;right:100%;top:3px;width:12px;height:8px;border-radius:4px 0 0 4px;background:var(--field);opacity:.45}.mini-d{width:9px;height:36px;margin:6px 0}.mini-d u{width:6px;height:6px}.mini-d s{height:16px}.mini-f{background:var(--paper);border:1.5px solid var(--accent);border-right:0}.mini-f u{background:var(--tile)}.mini-f s{background:var(--ink)}.links{display:flex;flex-wrap:wrap;gap:8px}.links a{display:flex;align-items:center;gap:7px;min-height:38px;padding:6px 12px;border:1.5px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font-size:14px;font-weight:650;text-decoration:none;transition:border-color .2s}.links a:hover{border-color:var(--accent)}.set>*+*{border-top:1px solid var(--line);padding-top:16px}
+/* A theme tile wears its own theme. */
+.themes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.themes button{padding:0;overflow:hidden;min-height:0;background:var(--paper);color:var(--ink);border:2px solid var(--line);font-size:14px}.themes button:first-child{grid-column:1/-1}.themes button[aria-checked=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}.themes i{display:flex;height:34px;background:var(--field)}.themes u{flex:1;margin:9px 0;background:var(--board-light)}.themes u:nth-child(odd){background:var(--board-dark)}.themes u:first-child{margin-left:9px}.themes u:last-child{margin-right:9px}.themes span{display:flex;justify-content:center;align-items:center;gap:6px;padding:8px}
+
+/* ---------- Wide panels: the logo is in the top left corner, above the evaluation bar, and the buttons are over the side column ---------- */
+@container panel (min-width:861px){body:not(.peek):not(.settings) #panel:has(.two) header{position:absolute;z-index:1;top:8px;left:15px;right:8px;padding:0;pointer-events:none}body:not(.peek):not(.settings) #panel:has(.two) header>*{pointer-events:auto}body:not(.peek):not(.settings) #panel:has(.two) header>b{visibility:hidden}}
+@container panel (min-width:640px) and (max-width:860px){body:not(.peek):not(.settings) #panel:has(.sum) header{position:absolute;z-index:1;top:8px;left:15px;right:8px;padding:0;pointer-events:none}body:not(.peek):not(.settings) #panel:has(.sum) header>*{pointer-events:auto}body:not(.peek):not(.settings) #panel:has(.sum) header>b{visibility:hidden}}
+
+@container panel (min-width:861px) and (max-width:1399.98px){.sum .graph{flex:1 1 84px;min-height:64px;max-height:170px}}
+/* In the largest size the side column takes everything beside the board, and the numbers grow with it. */
+@container panel (min-width:1400px) and (min-height:761px){.two{--board:min(100cqh - 100px,100cqw - 98px - var(--side))}.sum .rings canvas{width:clamp(104px,16cqh,170px)}.sum .rings{font-size:18px}.sum .kinds{--row:34px}.sum .kind{grid-template-columns:32px 1fr 26px 92px 1fr 32px;max-height:44px;font-size:17px}.sum .kind .label{width:26px;height:26px}.sum .kind small{font-size:16px}.sum .kind span{height:18px}.sum .numbers{flex:0 1 auto}.sum .graph{flex:0 1 auto;min-height:90px;height:clamp(110px,22cqh,260px)}.steer .graph{height:clamp(84px,14cqh,150px)}}
+@container panel (max-width:1080px){.turn{grid-template-columns:28px 1fr 1fr}.turn button{gap:4px;padding-inline:4px;font-size:14px}}
+/* ---------- Lower panels ---------- */
+@container panel (max-height:760px){.side,.about{gap:10px}.rings canvas{width:80px}.graph{height:64px}.open .kinds{--row:22px}.about{padding:8px 12px 10px}.steer{gap:9px}}
+/* ---------- Narrow panels: one column, the board under the header ---------- */
+@container panel (max-width:860px){
+  main{--strip:32px;--top:32px;--gap:10px}
+  .two{--board:min(100cqw - 74px,100cqh - 474px);grid-template:auto minmax(0,1fr)/minmax(0,1fr)}.two>.b{justify-self:center}.two>.b:not(:has(.eval)){padding-left:0}
+  main:has(.two){padding:0 16px 12px 14px}.two>.side{padding-top:0;justify-content:space-between;gap:10px}.steer{gap:10px}.steer .graph{height:clamp(64px,100cqh - 100cqw - 440px,84px)}
+  .sum>.b{display:none}
+  .play{--board:min(100cqw - 74px,100cqh - 480px)}.play:has(.tally){--board:min(100cqw - 74px,100cqh - 540px)}.frames{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;position:relative}.frames button{flex:0 0 76px;border-width:3px}.frames em{width:20px;height:20px;font-size:12px;line-height:20px}
+  /* The list takes all the room that is left. Where that is under two rows it wraps into a second column, which is cut off. */
+  .card{flex-wrap:wrap;align-content:flex-start;overflow:clip}.about,.list-moves{width:100%}.list-moves{flex:1 1 74px}
+}
+@container panel (max-width:860px) and (max-height:760px){.play .frames,.play .tally{display:none}.play,.play:has(.tally){--board:min(100cqw - 74px,100cqh - 340px)}main{--strip:26px;--top:26px}.two:not(.play){--board:min(100cqw - 74px,100cqh - 386px)}.about{padding:5px 12px 8px}.about,.detail,.two>.side,.steer{gap:6px}.head h1{font-size:20px;margin-top:0}.steer .graph{height:40px}.cost,.cost button,.could button,.steer button{min-height:38px}.cost button,.could button{padding-block:4px}.could{padding-block:5px}.strip canvas{width:22px;height:22px}}
+/* The overview has more numbers than one move has, so it stays side by side for longer, and then shows its board only where there is height to spare. */
+@container panel (min-width:640px) and (max-width:860px){main:has(.sum){--strip:32px;--top:44px;--gap:24px;padding:12px 16px 12px 14px}.sum{--board:min(100cqh - 24px - var(--top) - var(--strip),100cqw - 74px - var(--gap) - var(--side));grid-template:minmax(0,1fr)/auto minmax(0,1fr)}.sum>.b{display:flex}.sum>.side{padding-top:44px;justify-content:start;gap:16px}}
+@container panel (max-width:639px){
+  /* What height is left goes to the labels first, a little to the graph, and the rest between the parts. */
+  body:not(.peek) .sum>.side{grid-row:2;justify-content:space-between}body:not(.peek) .sum .graph{flex:1 1 60px;max-height:110px}
+  body:not(.peek) .numbers{flex:3 1 auto;max-height:calc(6*36px + 28px);transition:max-height .5s var(--spring)}body:not(.peek) .numbers.open{max-height:calc(9*34px + 28px)}
+}
+@container panel (max-width:639px) and (min-height:780px){
+  .sum{--board:min(100cqw - 74px,100cqh - 652px)}.sum>.b{display:flex;overflow-y:clip;height:calc(var(--board) + var(--top) + var(--strip))}.sum .rings canvas{width:76px}.sum .kinds{--row:25px}.sum .kind .label{width:20px;height:20px}.sum .strip{width:max-content;min-width:100%;max-width:calc(100cqw - 80px)}.sum .side{gap:9px}
+}
+/* Opening all nine labels folds the board away where there is no room for both. */
+@container panel (max-width:639px) and (min-height:780px) and (max-height:899px){.sum>.b{transition:height .5s var(--spring),opacity .3s}.sum:has(.open)>.b{height:0;opacity:0;visibility:hidden}.sum:has(.open) .kinds{--row:26px}}
+@container panel (max-width:639px) and (min-height:900px){.sum:has(.open){--board:min(100cqw - 74px,100cqh - 710px)}.sliding>.b,.sliding .col,.sliding .board,.sliding .eval{transition:width .5s var(--spring),height .5s var(--spring)}}
+/* ---------- Moving between screens and sizes (see flow in overlay.js) ---------- */
+.flow .edge{visibility:hidden}.flow #tab{view-transition-name:tab}.flow #shell{view-transition-name:shell}.flow header{view-transition-name:head}.flow header .logo{view-transition-name:logo}.sizing{--t:.8s;--curve:cubic-bezier(.4,0,.1,1)}.flow main:not([hidden]){view-transition-name:page}
+.morph .two>.b .col>:is(.board,.field){view-transition-name:board}.morph .two>.b .eval{view-transition-name:eval}.flow .side .graph{view-transition-name:graph}
+::view-transition{pointer-events:none}::view-transition-group(*){animation-duration:var(--t,.55s);animation-timing-function:var(--curve,var(--spring))}
+::view-transition-old(*){animation:leave .2s var(--ease) both;mix-blend-mode:normal}::view-transition-new(*){animation:arrive .4s .08s var(--ease) both;mix-blend-mode:normal}
+::view-transition-old(root),::view-transition-new(root),::view-transition-old(tab),::view-transition-new(tab){animation:none!important}::view-transition-old(tab),::view-transition-old(root){display:none}
+/* The outline is drawn by the browser at every size in between, so its corners keep their shape. */
+::view-transition-group(shell){box-sizing:border-box;background:var(--paper);border:3px solid var(--field);border-right:0;border-radius:14px 0 0 14px}::view-transition-image-pair(shell){display:none}
+/* Text is never stretched: it stays against the right side while the panel opens around it. */
+::view-transition-image-pair(page),::view-transition-image-pair(head){overflow:clip}::view-transition-old(page),::view-transition-new(page),::view-transition-old(head),::view-transition-new(head){width:100%;height:100%;object-fit:none;object-position:right top}
+::view-transition-old(board),::view-transition-new(board),::view-transition-old(eval),::view-transition-new(eval),::view-transition-old(graph),::view-transition-new(graph){width:100%;height:100%}
+::view-transition-old(page){animation-name:go-out}::view-transition-new(page){animation-name:come-in}
+/* While the size of one screen changes, what was there stays until the new layout covers it, so nothing blinks. */
+.same::view-transition-old(*){animation:leave .15s .3s linear both}.same::view-transition-new(*){animation:arrive .3s linear both}.sizing:not(.same)::view-transition-old(*){animation:leave .18s ease-out both}.sizing:not(.same)::view-transition-new(*){animation:arrive .4s .16s ease-out both}
+.back{--way:-1}
+@keyframes leave{to{opacity:0}}@keyframes arrive{from{opacity:0}}@keyframes go-out{to{opacity:0;filter:blur(3px);transform:translateX(calc(var(--way,1)*-10px))}}@keyframes come-in{from{opacity:0;filter:blur(3px);transform:translateX(calc(var(--way,1)*10px))}}
+/* ---------- The first look at a game, and lists: parts rise in turn ---------- */
+@keyframes rise{from{opacity:0;transform:translateY(12px);filter:blur(3px)}}@keyframes grow{from{transform:scaleX(0)}}@keyframes draw{from{clip-path:inset(0 100% 0 0)}}
+.fresh .side>*{animation:rise .5s calc(var(--n,0)*45ms) var(--ease) both}.fresh .side>:nth-child(2){--n:1}.fresh .side>:nth-child(3){--n:2}.fresh .side>:nth-child(4){--n:3}.fresh .side>:nth-child(5){--n:4}.fresh .side>:nth-child(n+6){--n:5}
+.fresh .kind u{animation:grow .7s .25s var(--ease) both;transform-origin:left}.fresh .kind .l u{transform-origin:right}.fresh .graph svg{animation:draw 1s .3s var(--ease) both}
+.list button{animation:rise .45s calc(var(--i,0)*30ms) var(--ease) backwards}
+@media(prefers-reduced-motion:reduce){.extra,.numbers,.more .icon,.sum>.b,.sliding *{transition:none!important}.eval i,.eval b,.here,.bar i,#track i,button,.auto input,.auto input::after{transition:none}.list button{animation:none}button:active:not(:disabled),header button:active:not(:disabled){scale:none}}

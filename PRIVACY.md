@@ -9,7 +9,8 @@ Retrospect keeps your data in your own browser. The only thing it sends anywhere
 - Your Chess.com username, after you type it or tap it.
 - The games you paste in, up to the newest 200.
 - Finished reviews, up to the newest 60, so they open quickly.
-- Your theme and the size of the panel.
+- Your settings: theme, side tab, panel size and whether it opens by itself.
+- For a moment, the game you open in its own tab.
 
 ## What it sends
 

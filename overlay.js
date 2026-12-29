@@ -2,7 +2,7 @@ import { Chess } from './lib/chess.js';
 import * as C from './lib/core.js';
 import * as G from './lib/games.js';
 import { explain } from './lib/captions.js';
-import { KINDS, kindOf, isBad } from './lib/kinds.js';
+import { KINDS, kindOf, isBad, label as sign } from './lib/kinds.js';
 import { say } from './lib/words.js';
 import { icon } from './lib/icons.js';
 import { crisp, repaint } from './lib/paint.js';
@@ -13,36 +13,58 @@ const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag)
 const svg = (tag, attrs = {}, ...kids) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); n.append(...kids); return n; };
 const show = (...kids) => { $('app').replaceChildren(...kids); $('app').scrollTop = 0; };
 const btn = (text, onclick, cls = '', label) => { const b = el('button', { onclick, className: cls }, text); if (label) b.setAttribute('aria-label', label); return b; };
-const DARK = 'var(--reply)', BEST = 'var(--better-move)', LAST = 'var(--last)', MOVED = 'var(--arrow)', WORD = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen' };
+const DARK = 'var(--reply)', BEST = 'var(--better-move)', LAST = 'var(--last)', WORD = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen' };
 const [, kind, pageGame, now] = /^#(live|daily|play)?-(\d*)(-now)?$/.exec(location.hash) || [];
 document.querySelectorAll('[data-icon]').forEach(e => e.prepend(icon(e.dataset.icon)));
 let R = null, player = null, busy = false, refresh = () => start(); // `refresh` is what the Refresh button does on this screen
 // The toolbar icon has hidden the panel. Pulling it out again starts from here.
 const hidden = () => { turn++; if (!R) { progress(); show(); refresh = start; } placed('small'); }; // emptying the screen also stops an analysis
-$('back').onclick = () => overview();
+$('back').onclick = () => flow(size, overview, true);
 $('refresh').onclick = () => refresh();
 // ---------- The drawer: a tab on the right edge that pulls the panel out ----------
 const alone = window.top === window; document.body.classList.add(alone ? 'alone' : 'peek'); $('small').hidden = alone;
-let size = alone ? 'full' : 'small'; // or 'peek': only the numbers, beside the page
+let size = alone ? 'full' : 'small'; // or 'peek': only the numbers, beside the page; or 'mid': one column with the board
+let left = null; // the move you were on when the panel went back to the numbers
+$('sizes').hidden = alone; $('grow').onclick = () => flow('bigger'); $('shrink').onclick = () => flow('smaller');
+const ends = plan => { if (plan) { $('grow').disabled = !plan.more; $('shrink').disabled = !plan.less; } };
 function placed(now) {
-  if (!['full', 'peek', 'small'].includes(now)) return; const was = size; size = now;
-  if (size === 'small') clearInterval(player); else document.body.classList.toggle('peek', size === 'peek');
+  if (!['max', 'full', 'mid', 'peek', 'small'].includes(now)) return; const was = size; size = now;
+  if (size !== 'small') unfoldTab(false); if (size === 'small') clearInterval(player); else document.body.classList.toggle('peek', size === 'peek');
   $('panel').inert = size === 'small'; $('turn').replaceChildren(icon(size === 'small' ? 'caret-left' : 'caret-right')); $('open').title = size === 'small' ? 'Pull out' : 'Push back in'; $('open').setAttribute('aria-expanded', size !== 'small');
   if (size === 'small') settings(false);
-  if (size !== 'small' && was === 'small') { $('dot').hidden = true; if (!R && !busy) refresh(); }
+  else {
+    if (!alone && !flowing) chrome.runtime.sendMessage('plan:now').then(ends, () => {});
+    // The small panel has no room for a board, so it shows the numbers. Making it bigger goes back to the move.
+    if (size === 'peek' && R && !$('app').querySelector('.sum')) { const p = view?.p ?? null; overview(); left = p; }
+    else if (size !== 'peek' && was === 'peek' && left !== null && R) go(left);
+  }
+  if (size !== 'small' && was === 'small') { $('dot').hidden = !$('tab').classList.contains('ready'); if (!R && !busy) refresh(); }
 }
-let fit = () => {}; // makes the small panel as tall as what is in it
+let fit = () => {}, tell = () => {}, quiet = 0; // makes the small panel as tall as what is in it
+// The small panel eases to its new height when its contents change.
+const HOME = 660; // the small panel is at least this tall: what the results need, so waiting and results are the same size
+let tall = HOME, easing = null; const need = () => { const e = $($('app').hidden ? 'settings' : 'app').firstElementChild; return e ? Math.max(HOME, Math.ceil(document.querySelector('header').offsetHeight + e.getBoundingClientRect().height + parseFloat(getComputedStyle(e).marginTop) + 39)) : HOME; };
+function stretch() {
+  if (size !== 'peek' || flowing || calm.matches) return; const s = $('shell'), was = easing ? s.offsetHeight : tall; easing?.cancel(); easing = null; const now = need(); tall = now; if (Math.abs(was - now) < 4) return;
+  if (now < was) { quiet = Date.now() + 420; setTimeout(fit, 440); } else { quiet = 0; fit(); } // the frame is always the larger of the two
+  const mine = easing = s.animate([{ height: was + 'px' }, { height: now + 'px' }], { duration: 420, easing: EASE }); mine.onfinish = () => { if (easing === mine) easing = null; };
+}
+new ResizeObserver(() => { if (!easing && size === 'peek' && !flowing) tall = $('shell').offsetHeight; }).observe($('shell'));
+// The panel is this large, tab included. It stands on the right side of a frame that is always as large as the panel can get.
+let box = [492, 660]; const dims = (w, h) => { box = [w, h]; const s = document.documentElement.style; s.setProperty('--w', w + 'px'); s.setProperty('--h', h + 'px'); };
+// Comes out of the edge as the small panel, whatever size it had before.
+const peep = async () => { const p = await chrome.runtime.sendMessage('plan:peek').catch(() => null); if (p) dims(p.w, p.h); return move('peek'); };
 const move = size => chrome.runtime.sendMessage(size).then(placed);
 if (!alone) {
-  let home; new ResizeObserver(() => fit()).observe($('settings')); chrome.tabs.getCurrent().then(t => { home = t.id; });
+  let home; new ResizeObserver(() => fit()).observe($('settings')); chrome.tabs.getCurrent().then(t => { home = t.id; chrome.storage.local.get('tab').then(s => wearTab(s.tab)); });
   chrome.runtime.onMessage.addListener((msg, sender) => { if ((msg?.tabId ?? sender.tab?.id) !== home) return;
-    if (msg.size === 'none') hidden(); else if (msg.size) placed(msg.size); else if (msg.over) gameOver(); else if (msg.begin && !R && !busy) start(); else if (msg.news && !R && size === 'small') $('dot').hidden = false;
+    if (msg.away) unfoldTab(false); else if (msg.box) { if (!flowing && !moving) dims(...msg.box); } else if (msg.flow) flow(msg.flow); else if (msg.size === 'none') hidden(); else if (msg.size) placed(msg.size); else if (msg.over) gameOver(); else if (msg.begin && !R && !busy) start(); else if (msg.news && !R && size === 'small') $('dot').hidden = false;
   });
   // The small panel is fitted to its contents, on every screen.
-  fit = () => { const inside = $($('app').hidden ? 'settings' : 'app').firstElementChild; if (inside && document.body.classList.contains('peek')) chrome.tabs.sendMessage(home, { fit: Math.ceil(document.querySelector('header').offsetHeight + inside.getBoundingClientRect().height + parseFloat(getComputedStyle(inside).marginTop) + 39) }).catch(() => {}); };
-  const sized = new ResizeObserver(fit); new MutationObserver(() => { sized.disconnect(); if ($('app').firstElementChild) sized.observe($('app').firstElementChild); }).observe($('app'), { childList: true });
+  fit = () => { if (Date.now() < quiet) return; const inside = $($('app').hidden ? 'settings' : 'app').firstElementChild; if (inside && document.body.classList.contains('peek')) chrome.tabs.sendMessage(home, { fit: Math.ceil(document.querySelector('header').offsetHeight + inside.getBoundingClientRect().height + parseFloat(getComputedStyle(inside).marginTop) + 39) }).catch(() => {}); };
+  const sized = new ResizeObserver(fit); new MutationObserver(() => { sized.disconnect(); if ($('app').firstElementChild) sized.observe($('app').firstElementChild); stretch(); }).observe($('app'), { childList: true });
   // Dragging is worked out in the page, using screen positions because the frame moves under the pointer.
-  const tab = $('open'), tell = msg => chrome.tabs.sendMessage(home, msg).catch(() => {}); let dragged = false;
+  const tab = $('open'); tell = msg => chrome.tabs.sendMessage(home, msg).catch(() => {}); let dragged = false;
   const drags = (part, edge) => {
     let from = null; const at = e => [e.screenX, e.screenY];
     part.onpointerdown = e => { if (e.button) return; from = at(e); dragged = false; part.setPointerCapture(e.pointerId); tell({ grab: from, edge }); };
@@ -53,70 +75,137 @@ if (!alone) {
   tab.onclick = () => { if (dragged) dragged = false; else move(size === 'small' ? 'open' : 'small'); }; // a plain click or Enter works too
   $('small').onclick = () => move('small');
 }
+// ---------- Movement ----------
+// Changes the screen, the size of the panel or both in one movement: what stays glides to its new place, what is new fades in.
+// The page shows enough of the frame for both sizes first, and the panel then grows or shrinks inside it.
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+let flowing = false, moving = null, flows = Promise.resolve();
+let backwards = false; // going back moves the other way
+function flow(to, change = () => {}, back = false) { moving?.skipTransition(); return flows = flows.then(() => { backwards = back; return step(to, change); }).catch(e => { console.error(e); }); }
+async function step(to, change) {
+  let plan = null; if (!alone && to !== size) { plan = await chrome.runtime.sendMessage('plan:' + to).catch(() => null); if (!plan && /er$/.test(to)) return; }
+  const target = plan && (plan.size !== size || Math.abs(plan.w - box[0]) + Math.abs(plan.h - box[1]) > 2) ? plan : null, run = async () => { flowing = true; try { if (target) placed(target.size); await change(); } finally { flowing = false; } ends(plan); };
+  if (!document.startViewTransition || calm.matches || size === 'small' || document.hidden) { if (target) await chrome.runtime.sendMessage('still:' + target.size); return run(); }
+  if (target) await tell({ hold: [Math.max(box[0], target.w), Math.max(box[1], target.h)] });
+  document.documentElement.classList.add('flow'); document.documentElement.classList.toggle('back', backwards); document.documentElement.classList.toggle('sizing', !!target); document.documentElement.classList.toggle('same', !!target && size !== 'peek' && target.size !== 'peek'); document.documentElement.classList.toggle('morph', !!$('app').querySelector('.two>.b .board')?.checkVisibility()); // a board that was not there before comes in with the rest of the page
+  moving = document.startViewTransition(() => { if (target) dims(target.w, target.h); return run(); });
+  // The browser moves parts that keep their size on another clock than parts that change it, and the tab would come loose from the
+  // panel. A hair's difference in width puts them all on the same one.
+  moving.ready.then(() => document.getAnimations().forEach(a => {
+    if (!a.effect?.pseudoElement?.startsWith('::view-transition-group')) return; const k = a.effect.getKeyframes();
+    if (k[0]?.width && k[0].width === k.at(-1).width) { k[0].width = `${parseFloat(k[0].width) + .05}px`; a.effect.setKeyframes(k); }
+  })).catch(() => {}); // cut short by the next press
+  await moving.finished.catch(() => {}); moving = null; document.documentElement.classList.remove('flow', 'morph', 'back', 'sizing', 'same');
+  if (!target) return;
+  fit(); await chrome.runtime.sendMessage('still:' + target.size);
+}
+
 // The tab always reads Retrospect. A bar along its edge shows progress, and a dot means there is something new to see.
-const progress = part => { $('track').hidden = part === undefined; $('track').firstChild.style.height = (part ?? 0) * 100 + '%'; };
+// The knight on the tab: a ring fills round it while a game is analysed, and it gets a tick when the review is ready.
+const progress = part => { const on = part !== undefined; $('ring').classList.toggle('busy', on); $('ring').style.setProperty('--p', Math.max(.05, part ?? 0)); if (on) ready(false); };
+const ready = on => { $('tab').classList.toggle('ready', on); $('dot').hidden = !on; };
+addEventListener('pointerdown', () => { if (size !== 'small') ready(false); }, true); addEventListener('keydown', () => { if (size !== 'small') ready(false); }, true); // seen
+// The tab comes in five shapes, chosen in Settings. The page shows only as much of the frame as the shape needs; background.js has the same sizes.
+const SHAPES = { a: ['Classic', 52, 236], b: ['Knight only', 52, 52], c: ['Knight, name on hover', 52, 52], d: ['Slim', 34, 176], f: ['Light', 50, 210] };
+let shape = 'c', tucking = 0;
+const fitTab = out => { if (!alone) tell({ tab: out ? [160, 52] : SHAPES[shape].slice(1), out: !!out }); };
+// Shape C: pointing at the knight slides the name out beside it.
+const unfoldTab = out => {
+  const tab = $('tab'), was = tab.classList.contains('out'); out &&= shape === 'c' && size === 'small';
+  if (out) { clearTimeout(tucking); fitTab(true); tab.classList.add('out'); } else if (was) { clearTimeout(tucking); tab.classList.remove('out'); tucking = setTimeout(fitTab, 260); }
+};
+const wearTab = id => { shape = SHAPES[id] ? id : 'c'; document.documentElement.dataset.tab = shape; $('tab').classList.remove('out'); fitTab(); repaint(); };
+$('open').addEventListener('pointerenter', () => unfoldTab(true));
+// The name can be tucked in again without the pointer being seen to leave, so any movement over the knight counts too.
+$('open').addEventListener('pointermove', e => { if (!e.buttons && !$('tab').classList.contains('out')) unfoldTab(true); }); $('open').addEventListener('pointerleave', () => unfoldTab(false));
+// The knight in the header opens Retrospect as a page of its own, with the game you are looking at.
+$('site').onclick = async () => { if (alone) return; if (R) await chrome.storage.local.set({ handoff: { pgn: R.pgn, me: R.me } }); chrome.tabs.create({ url: chrome.runtime.getURL('overlay.html') + (R ? '#open' : '') }); };
+// Whether the panel slides out by itself when a game ends or a review is ready. On unless switched off.
+const opensItself = async () => (await chrome.storage.local.get('autoOpen')).autoOpen !== false;
 addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('settings').hidden) settings(false); else if (!alone) move('small'); });
 
+// Where the two buttons at the end of Settings go.
+const LINKS = [['bug', 'Report a bug or suggest something', 'https://github.com/Aboudi1911/retrospect/issues/new'], ['linkedin', 'Made by Aboudi on LinkedIn', 'https://www.linkedin.com/in/aboudi-razzouk/']];
 // ---------- Settings: a page over the current one, which stays as it is behind it ----------
 const wear = id => { document.documentElement.dataset.theme = THEMES.some(t => t.id === id) ? id : THEMES[0].id; repaint(); };
 chrome.storage.local.get('theme').then(s => wear(s.theme));
-chrome.storage.onChanged.addListener(c => { if (c.theme) wear(c.theme.newValue); });
+chrome.storage.onChanged.addListener(c => { if (c.theme) wear(c.theme.newValue); if (c.tab) wearTab(c.tab.newValue); });
 async function settings(open) {
-  document.body.classList.toggle('settings', open); $('app').hidden = open; $('settings').hidden = !open; if (!open) { $('settings').replaceChildren(); return fit(); }
-  const user = await savedName(), part = (title, ...kids) => el('section', {}, el('h2', { textContent: title }), ...kids);
+  const user = open && await savedName(); document.body.classList.toggle('settings', open); $('app').hidden = open; $('settings').hidden = !open; if (!open) { $('settings').replaceChildren(); stretch(); return fit(); }
+  const part = (title, ...kids) => el('section', {}, el('h2', { textContent: title }), ...kids);
   const themes = el('div', { className: 'themes', role: 'radiogroup' }, THEMES.map(t => {
     const b = el('button', { role: 'radio', onclick: () => { chrome.storage.local.set({ theme: t.id }); wear(t.id); mark(); } }, el('i', {}, [1, 2, 3, 4].map(() => el('u'))), el('span')); b.dataset.theme = t.id; return b;
   })), mark = () => [...themes.children].forEach((b, i) => { const on = b.dataset.theme === document.documentElement.dataset.theme; b.setAttribute('aria-checked', on); b.lastChild.replaceChildren(...(on ? [icon('check-fat')] : []), THEMES[i].name); });
   themes.setAttribute('aria-label', 'Theme'); mark();
-  $('settings').replaceChildren(el('div', { className: 'set' }, el('h1', { textContent: 'Settings' }), part('Theme', themes),
+  $('settings').replaceChildren(el('div', { className: 'set' }, el('h1', { textContent: 'Settings' }), part('Theme', themes), alone ? null : part('Side tab', tabChoice()), alone ? null : part('After a game', openSwitch()),
     el('section', { className: 'who' }, el('span', {}, el('small', { textContent: 'Your Chess.com username' }), user || 'Not set yet'), btn(user ? 'Change' : 'Set', () => { settings(false); R = null; view = null; askName(); })),
+    el('div', { className: 'links' }, LINKS.map(([i, text, href]) => el('a', { href, target: '_blank', rel: 'noopener noreferrer' }, icon(i), text))),
     el('div', { className: 'by' }, `Version ${chrome.runtime.getManifest().version}. `, document.querySelector('footer span').dataset.full)));
-  fit(); $('done').focus({ preventScroll: true });
+  stretch(); fit(); $('done').focus({ preventScroll: true });
 }
-$('cog').onclick = () => settings(true); $('done').onclick = () => { settings(false); $('cog').focus(); };
+const turnTo = open => size === 'peek' ? settings(open).then(() => appear($(open ? 'settings' : 'app'))) : flow(size, () => settings(open), !open);
+$('cog').onclick = () => turnTo(true); $('done').onclick = async () => { await turnTo(false); $('cog').focus(); };
 
 // ---------- Drawing ----------
-// An arrow between two squares. A knight's goes along the long side of its L first, then turns.
-function arrow(from, to, color, { half, head, wide, short, opacity = 1 }) {
-  const [a, b] = [from, to].map(p => p.map(v => v + 20)), [dx, dy] = [b[0] - a[0], b[1] - a[1]].map(v => Math.abs(v)), knight = Math.min(dx, dy) === 40 && Math.max(dx, dy) === 80;
-  const turn = knight ? (dx > dy ? [b[0], a[1]] : [a[0], b[1]]) : a, L = Math.hypot(b[0] - turn[0], b[1] - turn[1]), u = (b[0] - turn[0]) / L, v = (b[1] - turn[1]) / L;
-  const at = (back, side) => `${b[0] - u * back - v * side} ${b[1] - v * back + u * side}`;
-  const line = `M${a.join(' ')}${knight ? `L${turn.join(' ')}` : ''}L${at(short + head - 1, 0)}`, tip = `M${at(short, 0)}L${at(short + head, wide)}L${at(short + head, -wide)}Z`;
-  // Drawn twice: first a little larger in the edge colour, so it stands out from every square, then in its own.
-  const layer = (ink, more) => [svg('circle', { cx: a[0], cy: a[1], r: half + 2 + more, fill: ink }), svg('path', { fill: 'none', stroke: ink, 'stroke-width': (half + more) * 2, 'stroke-linejoin': 'round', d: line }), svg('path', { fill: ink, ...(more ? { stroke: ink, 'stroke-width': more * 2, 'stroke-linejoin': 'round' } : {}), d: tip })];
-  return svg('g', { class: 'arrow', opacity, 'pointer-events': 'none' }, ...layer('var(--arrow-edge)', 1.3), ...layer(color, 0));
+// An arrow between two squares. A knight's goes along the long side of its L first, then turns. `from` and `to` are how far
+// from the middle of each square it starts and ends: clear of a piece standing there.
+function arrow(start, end, color, { from = 0, to = 0, half = 4.2, head = 15, wide = 10.5 } = {}) {
+  const [a, b] = [start, end].map(p => p.map(v => v + 20)), [dx, dy] = [b[0] - a[0], b[1] - a[1]].map(v => Math.abs(v)), knight = Math.min(dx, dy) === 40 && Math.max(dx, dy) === 80;
+  const turn = knight ? (dx > dy ? [b[0], a[1]] : [a[0], b[1]]) : a, next = knight ? turn : b, D = Math.hypot(next[0] - a[0], next[1] - a[1]), tail = [0, 1].map(i => a[i] + (next[i] - a[i]) / D * from);
+  const n = Math.hypot(b[0] - turn[0], b[1] - turn[1]), u = (b[0] - turn[0]) / n, v = (b[1] - turn[1]) / n, at = (back, side) => `${b[0] - u * back - v * side} ${b[1] - v * back + u * side}`;
+  return svg('g', { class: 'arrow', opacity: .82, 'pointer-events': 'none' },
+    svg('path', { fill: 'none', stroke: color, 'stroke-width': half * 2, 'stroke-linejoin': 'round', d: `M${tail.join(' ')}${knight ? `L${turn.join(' ')}` : ''}L${at(to + head - 1, 0)}` }),
+    svg('path', { fill: color, stroke: color, 'stroke-width': 3, 'stroke-linejoin': 'round', d: `M${at(to + 1.5, 0)}L${at(to + head, wide)}L${at(to + head, -wide)}Z` }));
 }
-function board(fen, { flip = false, marks = {}, arrows = [], moved = [], rings = [], badge, letters = true, label = 'Chess board' } = {}) {
+// The pieces in a position. Read straight from the text, because a board in the middle of a slide can be short of a king.
+const men = fen => fen.split(' ')[0].split('/').flatMap((row, y) => { let x = 0; return [...row].flatMap(ch => { if (+ch) { x += +ch; return []; } const type = ch.toLowerCase(); return [{ square: 'abcdefgh'[x++] + (8 - y), type, color: ch === type ? 'b' : 'w' }]; }); });
+function board(fen, { flip = false, marks = {}, arrows = [], badge, turned, letters = true, label = 'Chess board' } = {}) {
   const s = svg('svg', { viewBox: '0 0 320 320', class: 'board', role: 'img', 'aria-label': label }), xy = q => { const f = q.charCodeAt(0) - 97, r = 8 - q[1]; return flip ? [(7 - f) * 40, (7 - r) * 40] : [f * 40, r * 40]; };
   for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) s.append(svg('rect', { x: f * 40, y: r * 40, width: 40, height: 40, fill: (r + f) % 2 ? 'var(--board-dark)' : 'var(--board-light)' }));
   if (letters) for (let i = 0; i < 8; i++) { const t = (x, y, w, dark) => { const n = svg('text', { x, y, 'font-size': 9, 'font-weight': 700, fill: dark ? 'var(--on-dark)' : 'var(--on-light)' }); n.textContent = w; s.append(n); }; t(i * 40 + 32, 317, 'abcdefgh'[flip ? 7 - i : i], i % 2 === 0); t(2, i * 40 + 10, flip ? i + 1 : 8 - i, i % 2 === 1); }
-  for (const q in marks) { const [x, y] = xy(q); s.append(svg('rect', { x, y, width: 40, height: 40, fill: marks[q], opacity: /last|good|better/.test(marks[q]) ? .8 : .62 })); }
-  // Where the last move came from and went to. It lies under the pieces and stops short of the one that moved.
-  for (const [a, b, color] of moved) s.append(arrow(xy(a), xy(b), color, { half: 3, head: 11, wide: 9, short: 13 }));
-  for (const p of new Chess(fen).board().flat()) if (p) { const [x, y] = xy(p.square); s.append(svg('use', { href: '#' + p.color + p.type, x, y })); }
-  for (const q of rings) { const [x, y] = xy(q); s.append(svg('circle', { cx: x + 20, cy: y + 20, r: 18, fill: 'none', stroke: DARK, 'stroke-width': 3, 'stroke-dasharray': '7 4' })); }
-  for (const [a, b, color] of arrows) { const w = letters ? 3.5 : 5; s.append(arrow(xy(a), xy(b), color, { half: w, head: 15, wide: w * 2.7, short: 0, opacity: .86 })); }
-  if (badge) { const [x, y] = xy(badge[0]), [ox, oy] = moved.length ? xy(moved[0][0]) : [x, y], cx = ox > x && (oy <= y || ox - x === 40 && oy - y === 80) ? Math.max(x + 5, 12) : Math.min(x + 35, 308) /* not on top of the arrow's head */, cy = Math.max(y + 6, 12), t = icon(KINDS[badge[1]].mark, { x: cx - 7, y: cy - 7, width: 14, height: 14, fill: KINDS[badge[1]].ink }); s.append(svg('circle', { cx, cy, r: 11.5, fill: KINDS[badge[1]].color, stroke: 'var(--paper)', 'stroke-width': 1.5 }), t); }
+  for (const q in marks) { const [x, y] = xy(q); s.append(svg('rect', { x, y, width: 40, height: 40, fill: marks[q], opacity: /hint/.test(marks[q]) ? .7 : .36 })); }
+  for (const p of men(fen)) { const [x, y] = xy(p.square); s.append(svg('use', { href: '#' + p.color + p.type, x, y })); }
+  for (const [a, b, color] of arrows) s.append(arrow(xy(a), xy(b), color, letters ? { from: 12, to: 3 } : { from: 8, half: 5 }));
+  if (badge) { const [x, y] = xy(badge[0]), [ox, oy] = turned ? xy(turned) : [x, y], z = 17.6, left = ox > x && (oy <= y || ox - x === 40 && oy - y === 80); // not on top of an arrow's head
+    s.append(sign(badge[1], { x: left ? Math.max(x - 6.4, .8) : Math.min(x + 28.8, 319.2 - z), y: Math.max(y - 6.4, .8), width: z, height: z }, true)); }
   return crisp(s);
 }
 // A piece on its own.
 const man = (id, cls = '') => crisp(svg('svg', { viewBox: '0 0 40 40', class: cls, 'aria-hidden': 'true' }, svg('use', { href: '#' + id })));
-function ring(n, name, color, under) { const L = 2 * Math.PI * 50, t = svg('text', { x: 60, y: 71, 'text-anchor': 'middle', 'font-size': 32, 'font-weight': 700, fill: 'var(--ink)' }); t.textContent = n === undefined ? '??' : n === null ? '–' : Math.round(n);
-  return el('div', {}, crisp(svg('svg', { viewBox: '0 0 120 120', role: 'img', 'aria-label': n == null ? `${name}: accuracy not known` : `${name}: accuracy ${Math.round(n)} out of 100` }, svg('circle', { cx: 60, cy: 60, r: 50, fill: 'none', stroke: 'var(--ring)', 'stroke-width': 13 }), svg('circle', { cx: 60, cy: 60, r: 50, fill: 'none', stroke: color, 'stroke-width': 13, 'stroke-dasharray': `${L * (n ?? 0) / 100} ${L}`, transform: 'rotate(-90 60 60)' }), t)), name, under ? el('small', { textContent: under }) : null); }
-// The graph is also a slider: press or drag anywhere on it to move through the game. Dots mark the moves worth a look.
+const EASE = 'cubic-bezier(.22,1,.36,1)';
+function ring(n, name, color, under, fresh) { const L = 2 * Math.PI * 50, t = svg('text', { x: 60, y: 71, 'text-anchor': 'middle', 'font-size': 32, 'font-weight': 700, fill: 'var(--ink)' }); t.textContent = n === undefined ? '??' : n === null ? '–' : Math.round(n);
+  const arc = svg('circle', { cx: 60, cy: 60, r: 50, fill: 'none', stroke: color, 'stroke-width': 13, 'stroke-dasharray': `${L * (n ?? 0) / 100} ${L}`, transform: 'rotate(-90 60 60)' });
+  const pic = crisp(svg('svg', { viewBox: '0 0 120 120', role: 'img', 'aria-label': n == null ? `${name}: accuracy not known` : `${name}: accuracy ${Math.round(n)} out of 100` }, svg('circle', { cx: 60, cy: 60, r: 50, fill: 'none', stroke: 'var(--ring)', 'stroke-width': 13 }), arc, t));
+  if (fresh && n != null && !calm.matches) { // the ring fills while the number counts up
+    const from = performance.now() + 250, tick = now => { const k = Math.max(0, Math.min(1, (now - from) / 900)), v = n * (1 - (1 - k) ** 4); arc.setAttribute('stroke-dasharray', `${L * v / 100} ${L}`); t.textContent = Math.round(v); pic.paint(); if (k < 1 && !document.hidden) requestAnimationFrame(tick); else if (k < 1) { arc.setAttribute('stroke-dasharray', `${L * n / 100} ${L}`); t.textContent = Math.round(n); } };
+    requestAnimationFrame(tick);
+  }
+  return el('div', {}, pic, name, under ? el('small', { textContent: under }) : null); }
+// The graph is also a slider: press or drag anywhere on it to move through the game. Icons mark brilliant moves, mistakes and blunders; dots mark best moves and inaccuracies.
 function graph(at, onMove) {
-  const n = R.positions.length - 1, H = 60, X = i => 8 + i / n * 384, Y = i => 6 + (1 - mine(R.positions[i][0])) * (H - 12);
-  const s = svg('svg', { viewBox: `0 0 400 ${H}`, class: 'graph', role: 'slider', tabindex: 0, 'aria-label': 'Move', 'aria-valuemin': 0, 'aria-valuemax': n }, svg('rect', { width: 400, height: H, fill: 'var(--graph-foe)' }), svg('path', { fill: 'var(--graph-you)', d: `M0 ${H}L0 ${Y(0)}L${R.positions.map((_, i) => `${X(i)} ${Y(i)}`).join('L')}L400 ${Y(n)}L400 ${H}Z` }), svg('path', { fill: 'none', stroke: 'var(--graph-edge)', 'stroke-width': 1.5, 'stroke-linejoin': 'round', d: `M${R.positions.map((_, i) => `${X(i)} ${Y(i)}`).join('L')}` }), svg('rect', { y: H / 2 - .5, width: 400, height: 1, fill: 'var(--graph-line)', opacity: .7 }));
-  const bar = svg('g', { 'pointer-events': 'none' }, svg('rect', { x: -.75, y: 0, width: 1.5, height: H, fill: 'var(--slider)' }), svg('rect', { x: -3, y: H / 2 - 7, width: 6, height: 14, rx: 3, fill: 'var(--slider)' }));
-  const dots = (which, r) => R.kinds.forEach((k, i) => { if (which(k)) s.append(svg('circle', { cx: X(i + 1), cy: Y(i + 1), r, fill: KINDS[k].color, 'pointer-events': 'none' })); });
-  dots(k => k === 'best', 2.3); s.append(bar); dots(marked, 3.6); // best moves are many, so they are smaller and sit underneath
-  s.set = p => { bar.style.display = p == null ? 'none' : ''; bar.setAttribute('transform', `translate(${X(p ?? 0)} 0)`); s.setAttribute('aria-valuenow', p ?? 0); s.setAttribute('aria-valuetext', p ? say(R.full[p - 1]) : 'Start'); }; s.set(at);
-  const to = e => { const b = s.getBoundingClientRect(); onMove(Math.max(0, Math.min(n, Math.round(((e.clientX - b.left) / b.width * 400 - 8) / 384 * n)))); };
-  s.onpointerdown = e => { e.preventDefault(); s.focus(); try { s.setPointerCapture(e.pointerId); } catch {} s.drag = true; to(e); };
-  s.onpointermove = e => { if (s.drag) to(e); }; s.onpointerup = s.onpointercancel = () => { s.drag = false; };
-  return s;
+  const n = R.positions.length - 1, box = el('div', { className: 'graph', role: 'slider', tabIndex: 0, 'aria-label': 'Move', 'aria-valuemin': 0, 'aria-valuemax': n }); let W = 0, H = 0, bar, now = at;
+  const IN = 8, X = i => IN + i / n * (W - 2 * IN), Y = i => IN + (1 - mine(R.positions[i][0])) * (H - 2 * IN);
+  // Drawn again whenever its size changes, so the dots stay round in a panel of any shape.
+  const paint = () => {
+    const all = R.positions.map((_, i) => `${X(i)} ${Y(i)}`).join('L'), s = svg('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, 'aria-hidden': 'true' }, svg('path', { fill: 'var(--graph-you)', d: `M0 ${H}L0 ${Y(0)}L${all}L${W} ${Y(n)}L${W} ${H}Z` }), svg('path', { fill: 'none', stroke: 'var(--graph-edge)', 'stroke-width': 1.75, 'stroke-linejoin': 'round', d: `M${all}` }), svg('rect', { y: H / 2 - .5, width: W, height: 1, fill: 'var(--graph-line)', opacity: .7 }));
+    bar = svg('g', {}, svg('rect', { x: -1, y: 0, width: 2, height: H, fill: 'var(--slider)' }), svg('rect', { x: -3, y: H / 2 - 7, width: 6, height: 14, rx: 3, fill: 'var(--slider)' }));
+    const dots = (which, r, color) => R.kinds.forEach((k, i) => { if (which(k)) s.append(svg('circle', { cx: X(i + 1), cy: Y(i + 1), r, fill: color ?? KINDS[k].color, ...(color ? {} : { stroke: 'var(--graph-foe)', 'stroke-width': .7 }) })); });
+    dots(k => k === 'best' || k === 'great' || k === 'only', 2.3, 'var(--graph-best)'); s.append(bar); dots(k => k === 'inaccuracy', 3); // best moves are many, so they are smaller and sit underneath
+    // An icon that would cover another one becomes a dot in the same colour. The worst moves come first, and yours before theirs.
+    const size = H < 50 ? 11 : 13, placed = [], own = i => R.game.moves[i].color === R.me, rank = i => ['blunder', 'mistake', 'brilliant'].indexOf(R.kinds[i]) * 2 + !own(i);
+    for (const i of R.kinds.map((_, i) => i).filter(i => rank(i) >= 0).sort((a, b) => rank(a) - rank(b))) {
+      const x = X(i + 1), y = Math.max(size / 2 + 1, Math.min(H - size / 2 - 1, Y(i + 1))), k = R.kinds[i]; if (placed.some(([a, b]) => Math.abs(a - x) < size - 1 && Math.abs(b - y) < size - 1)) { s.insertBefore(svg('circle', { cx: x, cy: y, r: 3.2, fill: KINDS[k].color, stroke: 'var(--graph-foe)', 'stroke-width': .7 }), placed[0][2]); continue; }
+      const e = sign(k, { x: x - size / 2, y: y - size / 2, width: size, height: size }, true); placed.push([x, y, e]); s.append(e);
+    }
+    box.replaceChildren(s); box.set(now);
+  };
+  box.set = p => { now = p; if (bar) { bar.style.display = p == null ? 'none' : ''; bar.setAttribute('transform', `translate(${X(p ?? 0)} 0)`); } box.setAttribute('aria-valuenow', p ?? 0); box.setAttribute('aria-valuetext', p ? say(R.full[p - 1]) : 'Start'); }; box.set(at);
+  new ResizeObserver(([e]) => { const { width, height } = e.contentRect; if (width && height && (width !== W || height !== H)) { W = width; H = height; paint(); } }).observe(box);
+  const to = (e, still) => { const b = box.getBoundingClientRect(); onMove(Math.max(0, Math.min(n, Math.round((e.clientX - b.left - IN) / (b.width - 2 * IN) * n))), still); };
+  box.onpointerdown = e => { e.preventDefault(); box.focus(); try { box.setPointerCapture(e.pointerId); } catch {} box.drag = true; to(e); };
+  box.onpointermove = e => { if (box.drag) to(e, true); }; box.onpointerup = box.onpointercancel = () => { box.drag = false; };
+  return box;
 }
-const marked = k => k === 'superb' || k === 'shaky' || isBad(k);
 const mine = s => R.me === 'w' ? C.whiteChance(s) : 1 - C.whiteChance(s), flip = () => R.me === 'b';
 const note = (title, text, ...more) => { progress(); $('back').hidden = true; $('refresh').hidden = busy; show(el('div', { className: 'mid' }, el('h1', { textContent: title }), text ? el('div', { textContent: text }) : null, ...more)); };
 
@@ -138,7 +227,7 @@ async function review(pgn, me) {
   try {
     const game = C.loadGame(pgn);
     if (!G.hasEnded(game.tags)) return busy = false, note('This game is not over', 'Come back when it has finished.');
-    const key = 'look:' + C.gameId(game); let positions = (await chrome.storage.local.get(key))[key]?.positions;
+    const key = 'look:' + C.gameId(game); let positions = (await chrome.storage.local.get(key))[key]?.positions; const fresh = !positions;
     if (!positions) {
       const { fill, label } = working('Starting', me === 'w' ? game.tags.Black : game.tags.White);
       const e = await getEngine();
@@ -150,60 +239,120 @@ async function review(pgn, me) {
     }
     const grades = C.grade(game, positions);
     const kinds = grades.map((_, i) => kindOf(game, grades, i));
-    R = { game, positions, me, grades, kinds, full: game.moves.map((m, i) => new Chess(game.fens[i]).move(m.san)), precision: C.accuracy(game, positions), errors: kinds.map((_, i) => i).filter(i => isBad(kinds[i]) && game.moves[i].color === me) };
-    busy = false; overview(); if (size === 'small') { $('dot').hidden = false; move('peek'); }
+    R = { pgn, game, positions, me, grades, kinds, full: game.moves.map((m, i) => new Chess(game.fens[i]).move(m.san)), precision: C.accuracy(game, positions), errors: kinds.map((_, i) => i).filter(i => isBad(kinds[i]) && game.moves[i].color === me) };
+    busy = false; overview(); if (fresh || size === 'small') ready(true); if (size === 'small') { if (await opensItself()) peep(); }
   } catch (e) { busy = false; note('That did not work', /game|engine|moves/i.test(e.message) ? e.message : 'This game could not be read.', btn('Back', start, 'go')); }
 }
 
 // ---------- Screens ----------
-const badge = (k, big) => el('i', { className: big ? 'tag big' : 'tag', style: `background:${KINDS[k].color};color:${KINDS[k].ink}` }, icon(KINDS[k].mark));
+// A board with both players beside it, and what each has taken by move p with who is ahead. `level` is the evaluation bar.
+const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+function strip(c, p) {
+  const mineToo = c === R.me, foe = c === 'w' ? 'b' : 'w', name = mineToo ? 'You' : R.game.tags[c === 'w' ? 'White' : 'Black'] || 'Opponent'; if (p == null) return el('div', { className: 'strip' }, el('b', { textContent: name }));
+  const took = R.game.moves.slice(0, p).filter(m => m.color === c && m.captured).map(m => m.captured).sort((a, b) => VALUE[a] - VALUE[b] || (a < b ? 1 : -1)), men = new Chess(R.game.fens[p]).board().flat().filter(Boolean), lead = men.reduce((n, m) => n + (m.color === c ? 1 : -1) * VALUE[m.type], 0);
+  return el('div', { className: 'strip' }, el('b', { textContent: name }), took.length ? el('span', { role: 'img', 'aria-label': `Took ${took.map(t => WORD[t]).join(', ')}` }, took.map((t, i) => man(foe + t, t === took[i - 1] ? 'same' : ''))) : null, lead > 0 ? el('i', { textContent: `+${lead}`, title: 'Ahead by this much, counting a pawn as 1' }) : null);
+}
+function stage(level) { const col = el('div', { className: 'col' }), box = el('div', { className: 'b' }, level, col); let halt = () => {};
+  box.set = (pic, p, glide) => { const wait = !flowing ? 0 : document.documentElement.classList.contains('sizing') ? 800 : 350; // after the screen has settled
+    halt(); halt = () => {}; const put = (...pics) => col.replaceChildren(strip(R.me === 'w' ? 'b' : 'w', p), ...pics, strip(R.me, p));
+    if (!glide || matchMedia('(prefers-reduced-motion: reduce)').matches) return put(pic);
+    const field = el('div', { className: 'field' }, board(glide.fen, { flip: flip(), marks: glide.marks, label: pic.getAttribute('aria-label') }), el('div', { className: 'over' }, glide.men.map(([from, to, id]) => {
+      const at = q => { const x = q.charCodeAt(0) - 97, y = 8 - q[1]; return (flip() ? [7 - x, 7 - y] : [x, y]).map(v => v * 100 + '%').join(','); }, n = man(id);
+      n.animate([{ transform: `translate(${at(from)})` }, { transform: `translate(${at(to)})` }], { duration: SLIDE, delay: wait, easing: 'cubic-bezier(.45,.05,.3,1)', fill: 'both' }); return n;
+    })));
+    put(field); const timer = setTimeout(() => field.isConnected && field.replaceWith(pic), SLIDE + wait + 30); halt = () => clearTimeout(timer);
+  };
+  return box;
+}
+const SLIDE = 600; // milliseconds for a piece to reach its square
+// What the board needs to slide move m, or to take it back: the position without the pieces on the move, and where they go.
+// A piece that is taken stays until the other one arrives.
+function gliding(m, marks, back) {
+  const c = new Chess(m.before), men = path(m).map(([a, b]) => { const p = c.get(a); return back ? [b, a, p.color + p.type] : [a, b, p.color + p.type]; });
+  const rows = m.before.split(' '), taken = new Set(path(m).map(s => s[0])), grid = c.board().map((row, y) => { let out = '', gap = 0; row.forEach((p, x) => { if (p && !taken.has('abcdefgh'[x] + (8 - y))) { out += (gap || '') + (p.color === 'w' ? p.type.toUpperCase() : p.type); gap = 0; } else gap++; }); return out + (gap || ''); });
+  return { fen: [grid.join('/'), ...rows.slice(1)].join(' '), men, marks };
+}
 let view = null; // the move-by-move screen, kept while you step or drag so nothing jumps
 const what = () => el('div', { className: 'what' }, el('b', { textContent: 'Accuracy' }), ' out of 100, by Lichess\'s formula');
-const line = (k, you, them, top) => el('div', { className: 'kind', role: 'img', 'aria-label': you === '??' ? `${KINDS[k].name}: not known yet` : `${KINDS[k].name}: you ${you}, opponent ${them}` }, el('b', { textContent: you }), el('span', { className: 'l' }, el('u', { style: `width:${you / top * 100 || 0}%;background:${KINDS[k].color}` })), badge(k), el('small', { textContent: KINDS[k].name }), el('span', {}, el('u', { style: `width:${them / top * 100 || 0}%;background:${KINDS[k].color}` })), el('b', { textContent: them }));
+const line = (k, you, them, top) => el('div', { className: 'kind', role: 'img', 'aria-label': you === '??' ? `${KINDS[k].name}: not known yet` : `${KINDS[k].name}: you ${you}, opponent ${them}` }, el('b', { textContent: you }), el('span', { className: 'l' }, el('u', { style: `width:${you / top * 100 || 0}%;background:${KINDS[k].color}` })), sign(k), el('small', { textContent: KINDS[k].name }), el('span', {}, el('u', { style: `width:${them / top * 100 || 0}%;background:${KINDS[k].color}` })), el('b', { textContent: them }));
+// Seven labels at a glance. The arrow under them brings out the other three.
+const MAIN = ['brilliant', 'great', 'best', 'good', 'inaccuracy', 'mistake', 'blunder']; let every = false;
+function numbers(row) {
+  const list = el('div', { className: 'kinds' }, Object.keys(KINDS).map(k => { const n = row(k); if (!MAIN.includes(k)) n.classList.add('extra'); return n; })), extra = [...list.querySelectorAll('.extra')];
+  const more = btn(icon('caret-down'), () => {
+    every = !every; quiet = 0; // the frame of the small panel gets its room before the list opens, and closes in after the list has closed
+    if (every && size === 'peek') { tell({ fit: Math.ceil($('shell').offsetHeight + extra.length * 27 + 8) }); quiet = Date.now() + 700; setTimeout(fit, 750); }
+    box.parentNode.parentNode.classList.add('sliding'); setTimeout(() => box.parentNode?.parentNode.classList.remove('sliding'), 700); draw();
+  }, 'more'), box = el('div', { className: 'numbers' }, list, more);
+  const draw = () => { const text = every ? 'Show fewer labels' : 'Show all labels'; box.classList.toggle('open', every); more.title = text; more.setAttribute('aria-label', text); more.setAttribute('aria-expanded', every); extra.forEach(n => n.setAttribute('aria-hidden', !every)); };
+  draw(); return box;
+}
 // The same numbers before anything is known. `foot` is a progress bar once it is working.
 function blank(foe, foot) {
   clearInterval(player); view = null; $('back').hidden = $('refresh').hidden = true; if (!foot) { progress(); refresh = () => blank(); }
-  show(el('div', { className: 'side blank' }, what(), el('div', { className: 'rings' }, ring(undefined, 'You', 'var(--you)'), ring(undefined, foe || 'Opponent', 'var(--foe)')), el('div', { className: 'kinds' }, Object.keys(KINDS).map(k => line(k, '??', '??', 1))),
+  show(el('div', { className: 'side blank' }, what(), el('div', { className: 'rings' }, ring(undefined, 'You', 'var(--you)'), ring(undefined, foe || 'Opponent', 'var(--foe)')), el('div', { className: 'kinds' }, MAIN.map(k => line(k, '??', '??', 1))),
     foot || el('div', { className: 'row' }, btn(pageGame ? 'Find this game' : 'Find my game', () => pageGame ? start() : pick(), 'go')), paste()));
 }
 function working(text, foe) { const fill = el('i'), label = el('div', { textContent: text }); blank(foe, el('div', { className: 'work' }, el('div', { className: 'bar' }, fill), label)); return { fill, label }; }
+// A small drawing of each tab shape, to choose between.
+function tabChoice() {
+  const box = el('div', { className: 'shapes', role: 'radiogroup' }, Object.entries(SHAPES).map(([id, [name]]) => {
+    const b = el('button', { role: 'radio', onclick: () => { chrome.storage.local.set({ tab: id }); wearTab(id); mark(); } }, el('i', { className: 'mini mini-' + id }, el('u'), el('s')), el('span', { textContent: name })); b.dataset.shape = id; return b;
+  })), mark = () => [...box.children].forEach(b => b.setAttribute('aria-checked', b.dataset.shape === shape));
+  box.setAttribute('aria-label', 'Side tab'); mark(); return box;
+}
+function openSwitch() {
+  const box = el('input', { type: 'checkbox', onchange: () => chrome.storage.local.set({ autoOpen: box.checked }) }); box.setAttribute('role', 'switch');
+  opensItself().then(on => { box.checked = on; });
+  return el('label', { className: 'auto' }, box, el('span', {}, 'Open by itself', el('small', { textContent: 'Slides out when a game ends or a review is ready. Off, a dot shows instead.' })));
+}
 function overview() {
-  clearInterval(player); view = null; $('back').hidden = true;
+  clearInterval(player); view = left = null; $('back').hidden = true;
   progress(); $('refresh').hidden = true;
   const t = R.game.tags, foe = R.me === 'w' ? t.Black : t.White, last = R.game.moves.at(-1), n = (k, mineOnly) => R.kinds.filter((x, i) => x === k && (R.game.moves[i].color === R.me) === mineOnly).length;
   const top = Math.max(1, ...Object.keys(KINDS).flatMap(k => [n(k, true), n(k, false)]));
   const pace = c => { const all = R.game.spent.filter((t, i) => t !== null && R.game.moves[i].color === c); if (!all.length) return ''; const t = all.reduce((a, b) => a + b, 0) / all.length; return `${t < 1 ? t.toFixed(1) : t < 60 ? Math.round(t) : clockText(t)}${t < 60 ? 's' : ''}/move`; };
-  show(el('div', { className: 'two' }, el('div', { className: 'b' }, board(R.game.fens.at(-1), { flip: flip(), marks: { [last.from]: LAST, [last.to]: LAST }, moved: path(last), label: 'Final position' })),
-    el('div', { className: 'side' }, what(), el('div', { className: 'rings' }, ring(R.precision[R.me], 'You', 'var(--you)', pace(R.me)), ring(R.precision[flip() ? 'w' : 'b'], foe || 'Opponent', 'var(--foe)', pace(flip() ? 'w' : 'b'))),
-      el('div', { className: 'kinds' }, Object.keys(KINDS).map(k => line(k, n(k, true), n(k, false), top))), graph(null, go),
+  const level = evaluation(), big = stage(level), end = R.positions.at(-1)[0]; level.set(end, end);
+  big.set(board(R.game.fens.at(-1), { flip: flip(), marks: { [last.from]: LAST, [last.to]: LAST }, label: 'Final position' }), R.game.moves.length);
+  const fresh = !R.shown && !calm.matches; R.shown = true; // the first look at a game: the parts rise in turn and the bars grow
+  if (fresh) setTimeout(() => document.querySelector('.fresh')?.classList.remove('fresh'), 1800);
+  show(el('div', { className: `two sum${fresh ? ' fresh' : ''}` }, big,
+    el('div', { className: 'side' }, what(), el('div', { className: 'rings' }, ring(R.precision[R.me], 'You', 'var(--you)', pace(R.me), fresh), ring(R.precision[flip() ? 'w' : 'b'], foe || 'Opponent', 'var(--foe)', pace(flip() ? 'w' : 'b'), fresh)), R.game.spent.some(t => t !== null) ? null : el('div', { className: 'untimed', textContent: 'This game came without move times' }),
+      numbers(k => line(k, n(k, true), n(k, false), top)), graph(null, go),
       el('div', { className: 'row' }, btn(['From the start', icon('play')], () => go(1), 'go'), R.errors.length ? btn('My mistakes', () => go(R.errors[0] + 1)) : null), btn('Other games', () => pick()))));
 }
-const moment = i => { view = null; go(i + 1); };
+const moment = i => { view = null; go(i + 1, false, true); };
 // A move in the list: which piece, and where it goes.
 const brief = m => [man(m.color + m.piece), m.san.startsWith('O-O') ? 'Castle' : `${m.captured ? 'takes ' : ''}${m.to}`];
 const spent = i => R.game.spent[i] == null ? '' : clockText(R.game.spent[i]);
-// Every move, White on the left and Black on the right. A mistake shows the better move on a line below it.
-function moveList(onMove, onBetter) {
-  const box = el('div', { className: 'list-moves', role: 'group' }), cells = []; box.setAttribute('aria-label', 'Moves'); let row, side;
+// Every move, White on the left and Black on the right. Only the moves that mattered carry their label; the card above names the rest.
+const MATTERED = new Set(['brilliant', 'great', 'mistake', 'blunder']);
+function moveList(onMove) {
+  const rows = el('div', { className: 'rows' }), room = el('i'), box = el('div', { className: 'list-moves', role: 'group' }, room, rows), cells = []; box.setAttribute('aria-label', 'Moves'); let row;
   R.full.forEach((m, i) => {
-    if (m.color === 'w' || !row) { row = el('div', { className: 'turn' }, el('small', { textContent: m.before.split(' ')[5] }), m.color === 'b' ? el('span') : null); box.append(row); }
-    const k = R.kinds[i], c = el('button', { onclick: () => onMove(i + 1), tabIndex: -1 }, marked(k) ? badge(k) : el('i'), brief(m), spent(i) ? el('time', { textContent: spent(i) }) : null); c.setAttribute('aria-label', `${say(m)}. ${KINDS[k].name}${spent(i) ? `. ${spent(i)}` : ''}`); row.append(c); cells.push(c);
+    if (m.color === 'w' || !row) { row = el('div', { className: 'turn' }, el('small', { textContent: m.before.split(' ')[5] }), m.color === 'b' ? el('span') : null); rows.append(row); }
+    const k = R.kinds[i], c = el('button', { onclick: () => onMove(i + 1), tabIndex: -1 }, brief(m), spent(i) ? el('time', { textContent: spent(i) }) : null, MATTERED.has(k) ? sign(k) : null); c.setAttribute('aria-label', `${say(m)}. ${KINDS[k].name}${spent(i) ? `. ${spent(i)}` : ''}`); row.append(c); cells.push(c);
   });
-  box.set = (p, better) => {
-    side?.remove(); side = null; cells.forEach((c, i) => { const on = i === p - 1; c.tabIndex = on ? 0 : -1; on ? c.setAttribute('aria-current', 'true') : c.removeAttribute('aria-current'); });
-    if (!p) { box.scrollTop = 0; return; }
-    const at = cells[p - 1].parentElement;
-    if (better) { const b = el('button', { onclick: onBetter }, badge('best'), 'Better: ', brief(better)); b.setAttribute('aria-label', `Show the better move: ${say(better)}`); side = el('div', { className: 'better ' + better.color }, b); at.after(side); }
-    keep();
+  // The mark behind the current move slides from row to row.
+  const here = el('i', { className: 'here' }), mark = jump => { const c = box.querySelector('[aria-current]'); here.style.opacity = +!!c; if (!c) return; if (jump) here.style.transition = 'none'; Object.assign(here.style, { width: c.offsetWidth + 'px', height: c.offsetHeight + 'px', transform: `translate(${c.offsetLeft}px,${c.offsetTop}px)` }); if (jump) { here.offsetWidth; here.style.transition = ''; } };
+  rows.append(here);
+  // The details of a move lie over the top of the list, `over` pixels tall. The list itself never changes size, because the browser
+  // then draws it again and it flashes. It only gets as much room at its start, and its rows glide to where they belong.
+  let over = 0;
+  box.set = (p, tall, glide) => {
+    const was = rows.getBoundingClientRect().top; rows.getAnimations().forEach(a => a.cancel());
+    over = tall; room.style.height = tall + 'px'; box.style.setProperty('--over', tall + 'px');
+    cells.forEach((c, i) => { const on = i === p - 1; c.tabIndex = on ? 0 : -1; on ? c.setAttribute('aria-current', 'true') : c.removeAttribute('aria-current'); });
+    mark(!glide); if (p) keep(); else box.scrollTop = 0;
+    const off = was - rows.getBoundingClientRect().top; if (glide && Math.abs(off) > 1) rows.animate([{ transform: `translateY(${off}px)` }, { transform: 'none' }], { duration: OPEN, easing: EASE });
   };
   // Keeps the row in view, with a little of what comes before and after, also when the list changes height.
   const keep = () => {
-    const at = box.querySelector('[aria-current]')?.closest('.turn,.better'); if (!at || !box.clientHeight) return; if (at === side) return at.scrollIntoView({ block: 'nearest' });
-    const top = at.offsetTop, end = top + at.offsetHeight + (side?.offsetHeight || 0), gap = Math.min(34, Math.max(0, (box.clientHeight - at.offsetHeight) / 2));
-    if (top - gap < box.scrollTop) box.scrollTop = top - gap; else if (end + gap > box.scrollTop + box.clientHeight) box.scrollTop = Math.min(top, end + gap - box.clientHeight);
+    const at = box.querySelector('[aria-current]')?.closest('.turn'), seen = box.clientHeight - over; if (!at || seen <= 0) return;
+    const top = at.offsetTop, end = top + at.offsetHeight, gap = Math.min(34, Math.max(0, (seen - at.offsetHeight) / 2));
+    if (top - gap < box.scrollTop) box.scrollTop = top - gap; else if (end + gap > box.scrollTop + seen) box.scrollTop = Math.min(top, end + gap - seen);
   };
-  new ResizeObserver(keep).observe(box);
-  box.better = on => { const [a, b] = [cells[view.p - 1], side?.firstChild]; if (!b) return; (on ? a : b).removeAttribute('aria-current'); (on ? b : a).setAttribute('aria-current', 'true'); };
+  new ResizeObserver(() => { mark(true); keep(); }).observe(box); box.fit = tall => { over = tall; room.style.height = tall + 'px'; box.style.setProperty('--over', tall + 'px'); keep(); };
   return box;
 }
 // The engine's score from your side: + is good for you.
@@ -212,82 +361,113 @@ function score(s) {
   if (s.mate !== undefined) return `${s.mate * up > 0 ? 'Mate' : 'Mated'} in ${Math.abs(s.mate)}`;
   const v = Math.round(s.cp * up / 10) / 10; return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1);
 }
-// A bar of who is winning, your share on the left. The stripe is what this move gained or lost you.
-// The score is written twice, dark for the light part and white for the rest, each cut where the bar changes.
+// The same in the few letters that fit in the bar.
+const brieflyScored = s => { const up = flip() ? -1 : 1; return s.over ? (s.over === 'mate' ? (s.mate * up > 0 ? 'Won' : 'Lost') : 'Draw') : s.mate !== undefined ? `${s.mate * up > 0 ? '' : '−'}M${Math.abs(s.mate)}` : score(s); };
+// A bar of who is winning, beside the board, your share at the bottom. The stripe is what this move gained or lost you.
+// The score is written twice, dark for the light part and light for the rest, each cut where the bar changes.
 function evaluation() {
-  const was = el('i', { className: 'was' }), diff = el('i'), dark = el('b'), light = el('b', { className: 'light' }), box = el('div', { className: 'eval', role: 'img', title: 'Stockfish evaluation. + is good for you.' }, was, diff, dark, light);
+  const was = el('i', { className: 'was' }), diff = el('i'), dark = el('b'), light = el('b', { className: 'light' }), box = el('div', { className: 'eval', role: 'img', title: 'Who is winning, by Stockfish. Your share is at the bottom, and + is good for you.' }, was, diff, dark, light);
   box.set = (a, b) => {
     const from = mine(a) * 100, to = mine(b) * 100, low = Math.min(from, to), up = to > from, cut = up ? to : low;
-    was.style.width = low + '%'; diff.style.left = low + '%'; diff.style.width = Math.abs(from - to) + '%'; diff.className = 'diff ' + (up ? 'up' : 'down');
-    dark.textContent = light.textContent = a === b || score(a) === score(b) ? score(b) : `${score(a)} → ${score(b)}`;
-    dark.style.clipPath = `inset(0 ${100 - cut}% 0 0)`; light.style.clipPath = `inset(0 0 0 ${cut}%)`;
-    box.setAttribute('aria-label', `Stockfish evaluation, plus is good for you: ${dark.textContent}`);
+    was.style.height = low + '%'; diff.style.bottom = low + '%'; diff.style.height = Math.abs(from - to) + '%'; diff.className = 'diff ' + (up ? 'up' : 'down');
+    dark.textContent = light.textContent = brieflyScored(b);
+    dark.style.clipPath = `inset(${100 - cut}% 0 0 0)`; light.style.clipPath = `inset(0 0 ${cut}% 0)`;
+    box.setAttribute('aria-label', `Stockfish evaluation, plus is good for you: ${score(a) === score(b) ? '' : `${score(a)}, then `}${score(b)}`);
   };
   return box;
 }
-const pill = k => el('span', { className: 'pill', style: `background:${KINDS[k].color};color:${KINDS[k].ink}` }, icon(KINDS[k].mark), KINDS[k].name);
-const heading = (k, over, text) => [el('div', { className: 'meta' }, over, pill(k)), el('h1', { textContent: text })];
-// The arrow for a move. Castling also shows the rook's.
-const path = (m, color = MOVED) => { const row = m.from[1], side = m.san.startsWith('O-O-O') ? ['a', 'd'] : m.san.startsWith('O-O') ? ['h', 'f'] : null; return [[m.from, m.to, color], ...(side ? [[side[0] + row, side[1] + row, color]] : [])]; };
-// Show the game after move p (0 is the starting position).
-function go(p) {
-  if (size === 'peek') move('full'); // stepping through needs the board
-  clearInterval(player); const n = R.game.moves.length; p = Math.max(0, Math.min(n, p));
-  if (!view) {
-    const big = el('div', { className: 'b' }), title = el('div', { className: 'head' }), level = evaluation(), detail = el('div', { className: 'detail' }), g = graph(p, go), moves = moveList(go, better);
-    const b = { first: btn(icon('caret-line-left'), () => go(0), 'sq', 'Start of the game'), prev: btn(icon('caret-left'), () => go(view.p - 1), 'wide', 'Previous move'), next: btn(icon('caret-right'), () => go(view.p + 1), 'wide', 'Next move'), last: btn(icon('caret-line-right'), () => go(n), 'sq', 'End of the game') };
-    view = { big, title, level, detail, moves, g, b, skip: btn('Next mistake', () => go((R.errors.find(i => i + 1 > view.p) ?? R.errors[0]) + 1), 'skip') }; view.skip.disabled = !R.errors.length;
-    show(el('div', { className: 'two' }, big, el('div', { className: 'side panel' }, el('div', { className: 'card' }, el('div', { className: 'about' }, title, level, detail), moves), el('div', { className: 'steer' }, g, el('div', { className: 'row' }, b.first, b.prev, b.next, b.last, view.skip)))));
-  } else if (view.p === p && !view.better) return;
-  if (view.better) view.moves.better(false);
-  $('back').hidden = false; view.p = p; view.better = null; view.g.set(p); view.b.first.disabled = view.b.prev.disabled = p === 0; view.b.next.disabled = view.b.last.disabled = p === n;
-  if (!p) { view.big.replaceChildren(board(R.game.fens[0], { flip: flip(), label: 'Starting position' })); view.title.replaceChildren(el('h1', { textContent: 'Start' })); view.detail.replaceChildren(); view.level.set(R.positions[0][0], R.positions[0][0]); view.moves.set(0); return; }
-  const i = p - 1, m = R.full[i], k = R.kinds[i], K = KINDS[k], x = explain(R.game, R.positions, i, R.me), f = flip(), bad = isBad(k), own = m.color === R.me;
-  view.big.replaceChildren(board(m.after, { flip: f, marks: { [m.from]: K.square || K.color, [m.to]: K.square || K.color }, moved: path(m), rings: bad ? x.hot : [], badge: [m.to, k], label: `${say(m)}. ${K.name}` }));
-  view.title.replaceChildren(...heading(k, el('span', { textContent: `Move ${m.before.split(' ')[5]}  |  ${own ? 'You' : 'Opponent'}${spent(i) ? `  |  ${spent(i)}` : ''}` }), say(m)));
-  view.level.set(R.positions[i][0], R.positions[p][0]);
-  const why = btn('Watch why', () => watch(i));
-  if (!bad) view.detail.replaceChildren();
-  else view.detail.replaceChildren(el('div', { className: 'cost', style: `border-color:${K.color}` }, el('b', { textContent: x.you }), why),
-    x.best ? el('section', { className: 'could', ariaLabel: 'What could have been played' }, el('button', { className: 'more', onclick: expand, ariaExpanded: document.body.classList.contains('inline') }, el('span', { textContent: own ? 'What you could have played' : 'What they could have played' }), el('i', {}, icon('caret-down'))), el('h2', {}, own ? 'What you could have played' : 'What they could have played'),
-      el('button', { className: 'mini', onclick: better, ariaLabel: `Show the better move: ${say(x.best)}` }, board(x.best.after, { flip: f, marks: { [x.best.to]: BEST }, arrows: [[x.best.from, x.best.to, BEST]], letters: false })),
-      el('div', {}, el('b', { textContent: say(x.best) }), /^Checkmate$/.test(x.better) ? null : el('span', { textContent: x.better }), el('div', { className: 'row' }, btn('Show on board', better), own ? btn('Try it', () => attempt(i), 'go') : null))) : '');
-  view.moves.set(p, bad ? x.best : null);
+// What there is to say about a bad move slides down from behind the move's name, over the list, and back up again.
+const OPEN = 420;
+const place = () => { // where the details go, and how much of the list they cover
+  const { detail } = view, card = detail.parentNode; card.style.setProperty('--head', card.firstElementChild.offsetHeight + 'px');
+  return detail.offsetHeight;
+};
+function unfold(p, glide, ...kids) {
+  const { detail, moves } = view, was = detail.offsetHeight, old = was && !kids.length ? detail.cloneNode(true) : null, card = detail.parentNode; glide &&= !calm.matches && !flowing;
+  detail.getAnimations().forEach(a => a.cancel()); detail.replaceChildren(...kids); const now = place();
+  if (glide && now > was) { detail.animate([{ transform: `translateY(${was - now}px)` }, { transform: 'none' }], { duration: OPEN, easing: EASE }); [...detail.children].forEach(e => e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: OPEN, easing: 'ease-out' })); }
+  if (glide && old) { old.inert = true; card.append(old); old.animate([{ transform: 'none', opacity: 1 }, { transform: `translateY(${-was}px)`, opacity: .4 }], { duration: OPEN, easing: EASE }).onfinish = () => old.remove(); }
+  moves.set(p, now, glide);
 }
-// The narrow panel has only a line about the better move, which opens in place.
-const expand = e => { e.currentTarget.setAttribute('aria-expanded', document.body.classList.toggle('inline')); document.querySelector('.list-moves [aria-current]')?.scrollIntoView({ block: 'nearest' }); };
-// Puts the better move on the big board. Any step goes back to the game.
+// New words come in from just below. They start half there, so their place never looks empty.
+const appear = (...parts) => { if (!calm.matches) parts.forEach(e => e.animate([{ opacity: .35, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' })); };
+const pill = k => el('span', { className: 'pill' }, sign(k), KINDS[k].name);
+const heading = (k, over, text) => [el('div', { className: 'meta' }, over, pill(k)), el('h1', { textContent: text })];
+// Where a move goes, as an arrow or for the slide. Castling also has the rook's.
+const path = (m, color) => { const row = m.from[1], side = m.san.startsWith('O-O-O') ? ['a', 'd'] : m.san.startsWith('O-O') ? ['h', 'f'] : null; return [[m.from, m.to, color], ...(side ? [[side[0] + row, side[1] + row, color]] : [])]; };
+// Show the game after move p (0 is the starting position).
+let wanted = null; // the move to open once the screen has changed
+// The piece slides to its square, except while you drag along the graph or hold a key down (`still`).
+function go(p, still, back) {
+  if (!view && !flowing) { // from another screen; the small panel also needs room for the board
+    if (wanted !== null) { wanted = p; return; } wanted = p;
+    return flow(size === 'peek' ? 'board' : size, () => { const q = wanted; wanted = null; go(q); }, back);
+  }
+  left = null;
+  clearInterval(player); const n = R.game.moves.length; p = Math.max(0, Math.min(n, p)); const from = view?.better ? null : view?.p ?? null;
+  if (!view) {
+    const level = evaluation(), big = stage(level), title = el('div', { className: 'head' }), detail = el('div', { className: 'detail' }), g = graph(p, go), moves = moveList(go);
+    const b = { prev: btn(icon('caret-left'), () => go(view.p - 1), 'wide', 'Previous move'), next: btn(icon('caret-right'), () => go(view.p + 1), 'wide', 'Next move') };
+    view = { big, title, level, detail, moves, g, b, skip: btn('Next mistake', () => go((R.errors.find(i => i + 1 > view.p) ?? R.errors[0]) + 1), 'skip') }; view.skip.disabled = !R.errors.length;
+    new ResizeObserver(() => { if (detail.isConnected && view?.detail === detail) moves.fit(place()); }).observe(moves);
+    show(el('div', { className: 'two' }, big, el('div', { className: 'side panel' }, el('div', { className: 'card' }, el('div', { className: 'about' }, title), detail, moves), el('div', { className: 'steer' }, g, el('div', { className: 'row' }, b.prev, b.next, view.skip)))));
+  } else if (view.p === p && !view.better) return;
+  $('back').hidden = false; view.p = p; view.better = null; view.g.set(p); view.b.prev.disabled = p === 0; view.b.next.disabled = p === n;
+  const undo = !still && from === p + 1 ? R.full[p] : null;
+  if (!p) { view.big.set(board(R.game.fens[0], { flip: flip(), label: 'Starting position' }), 0, undo && gliding(undo, {}, true)); view.title.replaceChildren(el('h1', { textContent: 'Start' })); view.level.set(R.positions[0][0], R.positions[0][0]); unfold(0, !still); return; }
+  const i = p - 1, m = R.full[i], k = R.kinds[i], K = KINDS[k], x = explain(R.game, R.positions, i, R.me), f = flip(), bad = isBad(k), own = m.color === R.me;
+  const ink = bad ? K.arrow : LAST;
+  const marks = { [m.from]: ink, [m.to]: ink };
+  view.big.set(board(m.after, { flip: f, marks, badge: [m.to, k], label: `${say(m)}. ${K.name}` }), p, still || from === p ? null : undo ? gliding(undo, marks, true) : gliding(m, marks));
+  view.title.replaceChildren(...heading(k, el('span', { textContent: `Move ${m.before.split(' ')[5]}  |  ${own ? 'You' : 'Opponent'}${spent(i) ? `  |  ${spent(i)}` : ''}` }), say(m)));
+  if (!still && !flowing) appear(view.title);
+  view.level.set(R.positions[i][0], R.positions[p][0]);
+  const why = x.missed ? btn('Watch the mate', () => flow(size, () => watch(i, true))) : btn('Watch why', () => flow(size, () => watch(i)));
+  unfold(p, !still, ...(bad ? [el('div', { className: 'cost' }, el('b', { textContent: x.you }), why),
+    ...(x.best ? [el('div', { className: 'could' }, el('b', { textContent: own ? 'What you could have played' : 'What they could have played' }), el('div', {}, own ? btn('Try it', () => flow(size, () => attempt(i))) : null, btn('Show', better, 'go', `Show the better move: ${say(x.best)}`)))] : [])] : []));
+}
+// Shows the better move beside the one that was played, on the board as it was before. Any step goes back to the game.
 function better() {
-  const i = view.p - 1, x = explain(R.game, R.positions, i, R.me), m = x.best; if (!m) return; if (view.better) return go(view.p);
-  view.better = m; view.moves.better(true); view.detail.firstChild.style.visibility = 'hidden'; view.level.set(R.positions[i][0], R.positions[i][0]);
-  view.big.replaceChildren(board(m.after, { flip: flip(), marks: { [m.from]: BEST, [m.to]: BEST }, moved: path(m, BEST), badge: [m.to, 'best'], label: `Better: ${say(m)}` }));
-  view.title.replaceChildren(...heading('best', el('span', { textContent: `Move ${m.before.split(' ')[5]}  |  Instead of ${say(R.full[i])}` }), say(m)));
+  const i = view.p - 1, x = explain(R.game, R.positions, i, R.me), m = x.best, was = R.full[i]; if (!m) return;
+  view.better = m; view.level.set(R.positions[i][0], R.positions[i][0]);
+  view.big.set(board(m.before, { flip: flip(), arrows: [...path(was, KINDS[R.kinds[i]].arrow), ...path(m, BEST)], badge: [m.to, 'best'], turned: m.from, label: `Better: ${say(m)}. Played: ${say(was)}` }), i);
+  view.title.replaceChildren(...heading('best', el('span', { textContent: `Move ${m.before.split(' ')[5]}  |  Better` }), say(m)));
+  const back = btn('Back to the move played', () => go(view.p), 'go'); if (was.color === R.me) back.textContent = 'Back to your move';
+  unfold(view.p, true, el('div', { className: 'cost' }, el('b', { textContent: x.better }), x.ideal.length > 1 || x.idealMate > 1 ? btn('Play it out', () => flow(size, () => watch(i, true))) : null), el('div', { className: 'could' }, el('b', { textContent: 'The better move' }), el('div', {}, back))); appear(view.title); back.focus({ preventScroll: true });
 }
 addEventListener('keydown', e => {
   if (!view || $('app').hidden || e.target.closest?.('input,textarea') || !view.big.isConnected) return;
-  const to = { ArrowLeft: view.p - 1, ArrowRight: view.p + 1, Home: 0, End: R.game.moves.length }[e.key]; if (to !== undefined) { e.preventDefault(); go(to); }
+  const to = { ArrowLeft: view.p - 1, ArrowRight: view.p + 1, Home: 0, End: R.game.moves.length }[e.key]; if (to !== undefined) { e.preventDefault(); go(to, e.repeat); }
 });
-function watch(i) {
-  clearInterval(player); $('back').hidden = false;
-  const x = explain(R.game, R.positions, i, R.me), line = x.line, me = R.me, foe = me === 'w' ? 'b' : 'w', mineMove = R.game.moves[i].color === me, big = el('div', { className: 'b' }), now = el('div', { className: 'said' }); let at = 0;
-  const pic = (m, letters) => board(m.after, { flip: flip(), letters, marks: { [m.from]: m.color === me ? BEST : LAST, [m.to]: m.color === me ? BEST : LAST }, arrows: [[m.from, m.to, m.color === me ? BEST : DARK]], label: say(m) });
+// Plays out what the move led to, or with `ideal` what the best play would have been.
+async function complete(line, mate) { // the engine sometimes stops short of the checkmate it has found, so it is asked to go on from there
+  line = [...line]; const most = 2 * mate; let e;
+  while (line.length < most && !line.at(-1).san.includes('#')) { e ??= await getEngine(); const s = (await e.search(line.at(-1).after, 18, 1, 1500))[0], more = s ? C.sanLine(line.at(-1).after, s.pv, most - line.length) : []; if (!more.length) break; line.push(...more); }
+  return line;
+}
+function watch(i, ideal, whole) {
+  clearInterval(player); view = null; $('back').hidden = false;
+  const x = explain(R.game, R.positions, i, R.me), mate = ideal ? x.idealMate : x.mated, line = whole || (ideal ? x.ideal : mate ? x.whole : x.line), title = ideal ? x.better : x.you, me = R.me, foe = me === 'w' ? 'b' : 'w', mineMove = R.game.moves[i].color === me, big = stage(), now = el('div', { className: 'said' }); let at = 0;
+  const pic = (m, letters) => board(m.after, { flip: flip(), letters, marks: { [m.from]: m.color === me ? BEST : LAST, [m.to]: m.color === me ? BEST : LAST }, arrows: letters ? [] : [[m.from, m.to, m.color === me ? BEST : DARK]], label: say(m) });
   const frames = line.map((m, k) => { const b = el('button', { onclick: () => { clearInterval(player); set(k); } }, pic(m, false), el('em', { textContent: k + 1 })); b.setAttribute('aria-label', `Step ${k + 1}: ${say(m)}`); return b; });
-  const set = k => { at = Math.max(0, Math.min(line.length - 1, k)); big.replaceChildren(pic(line[at], true)); now.textContent = `${line[at].color === me ? 'You' : 'Them'}: ${say(line[at])}`; now.style.color = line[at].color === me ? 'var(--won)' : 'var(--ink)'; frames.forEach((b, j) => j === at ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')); };
-  const run = () => { clearInterval(player); set(0); player = setInterval(() => { if (at >= line.length - 1) clearInterval(player); else set(at + 1); }, 1300); };
+  const prev = btn(icon('caret-left'), () => step(-1), 'sq', 'Step back'), next = btn(icon('caret-right'), () => step(1), 'sq', 'Step forward');
+  const set = k => { at = Math.max(0, Math.min(line.length - 1, k)); prev.disabled = !at; next.disabled = at === line.length - 1; const m = line[at], ink = m.color === me ? BEST : LAST; big.set(pic(m, true), null, gliding(m, { [m.from]: ink, [m.to]: ink })); now.textContent = `${line[at].color === me ? 'You' : 'Them'}: ${say(line[at])}`; now.style.color = line[at].color === me ? 'var(--won)' : 'var(--ink)'; frames.forEach((b, j) => j === at ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')); const row = frames[at].parentNode; row?.scrollTo?.({ left: frames[at].offsetLeft - row.clientWidth / 2 + 38, behavior: 'smooth' }); };
+  const run = () => { clearInterval(player); set(0); player = setInterval(() => { if (at >= line.length - 1) clearInterval(player); else set(at + 1); }, 1700); };
   const tally = (name, list, c) => el('div', { className: 'tally', role: 'img', 'aria-label': `${name}: ${list.map(p => WORD[p]).join(', ') || 'nothing'}` }, name, el('div', {}, list.length ? list.map(p => man(c + p)) : '–'));
-  const step = d => () => { clearInterval(player); set(at + d); };
-  show(el('div', { className: 'two' }, big, el('div', { className: 'side' }, el('h1', { textContent: x.you }), now, el('div', { className: 'frames' }, frames), el('div', { className: 'row' }, btn(icon('caret-left'), step(-1), 'sq', 'Step back'), btn('Replay', run, 'go'), btn(icon('caret-right'), step(1), 'sq', 'Step forward')), x.settled ? el('div', { className: 'row' }, tally('You take', mineMove ? x.took : x.lost, foe), tally('You lose', mineMove ? x.lost : x.took, me)) : null, btn('Done', () => moment(i)))));
+  const step = d => { clearInterval(player); set(at + d); };
+  show(el('div', { className: 'two play' }, big, el('div', { className: 'side' }, el('h1', { textContent: title }), now, el('div', { className: 'frames' }, frames), el('div', { className: 'row' }, prev, btn('Replay', run, 'go'), next), x.settled && !ideal && !mate ? el('div', { className: 'row' }, tally('You take', mineMove ? x.took : x.lost, foe), tally('You lose', mineMove ? x.lost : x.took, me)) : null, btn('Done', () => moment(i)))));
   matchMedia('(prefers-reduced-motion: reduce)').matches ? set(0) : run();
+  if (mate && !whole && !line.at(-1).san.includes('#')) complete(line, mate).then(all => { if (all.length > line.length && big.isConnected) watch(i, ideal, all); }).catch(() => {});
 }
 // Only positions from the finished game can be tried, one move at a time.
 function attempt(i) {
-  clearInterval(player); $('back').hidden = false;
-  const fen = R.game.fens[i], best = R.positions[i][0], box = el('div', { className: 'b' }), said = el('div', { className: 'said', textContent: 'Find a better move' }), again = btn('Again', () => attempt(i)); let from = null, done = false;
+  clearInterval(player); view = null; $('back').hidden = false;
+  const fen = R.game.fens[i], best = R.positions[i][0], box = stage(), said = el('div', { className: 'said', textContent: 'Find a better move' }), again = btn('Again', () => attempt(i)); let from = null, done = false;
   const draw = (f, o = {}) => { const s = board(f, { flip: flip(), ...o }); s.style.cursor = done ? 'default' : 'pointer';
     s.onpointerdown = e => { if (done) return; const r = s.getBoundingClientRect(), edge = parseFloat(getComputedStyle(s).paddingLeft), part = v => Math.max(0, Math.min(7, Math.floor((v - edge) / (r.width - 2 * edge) * 8))); let x = part(e.clientX - r.left), y = part(e.clientY - r.top); if (flip()) { x = 7 - x; y = 7 - y; } const q = 'abcdefgh'[x] + (8 - y), c = new Chess(fen);
       if (from && from !== q) { let m; try { m = c.move({ from, to: q, promotion: 'q' }); } catch {} if (m) return judge(m); }
       from = new Chess(fen).get(q)?.color === R.me ? q : null; const marks = from ? { [from]: BEST } : {}; if (from) new Chess(fen).moves({ square: from, verbose: true }).forEach(v => marks[v.to] = 'var(--hint)'); draw(fen, { marks }); };
-    box.replaceChildren(s); };
+    box.set(s); };
   async function judge(m) {
     done = true; from = null; draw(m.after, { marks: { [m.from]: LAST, [m.to]: LAST } }); said.textContent = '…';
     try {
@@ -302,7 +482,7 @@ function attempt(i) {
 
 // ---------- Choosing a game ----------
 let turn = 0; // goes up whenever the screen moves on, so an older search cannot take it over
-const wait = text => note(text, '', el('div', { className: 'bar' }));
+const wait = text => note(text, '', el('div', { className: 'bar wait' }, el('i')));
 const same = (a, b) => a?.toLowerCase() === b?.toLowerCase();
 const savedName = async () => (await chrome.storage.local.get('user')).user;
 const saveName = user => chrome.storage.local.set({ user });
@@ -333,7 +513,7 @@ async function pasted(pgn) {
 }
 // The end-of-game pop-up has appeared. The address may be the same as for the game before, so an old review makes way.
 async function gameOver() {
-  turn++; R = null; settings(false); blank(); move('peek');
+  turn++; R = null; settings(false); blank(); if (await opensItself()) peep(); else if (size === 'small') $('dot').hidden = false;
   if (pageGame) start(); // waits until Chess.com lists the game, then opens it
 }
 // Imported games are kept here, because games against bots are never in the published data.
@@ -359,7 +539,7 @@ async function pick() {
     const id = g => [g.white, g.black, g.fen.split(' ')[0]].join().toLowerCase(), known = new Set(listed.map(id));
     const games = [...listed.slice(0, 24), ...kept.filter(g => !known.has(id(g))).slice(0, 60)].sort((a, b) => b.at - a.at);
     const card = g => { const res = g.result === '1/2-1/2' ? ['Draw', ''] : (g.result === '1-0') === (g.me === 'w') ? ['Won', 'won'] : ['Lost', 'lost']; return el('button', { onclick: () => { turn++; look(g.pgn, g.me); } }, board(g.fen, { flip: g.me === 'b', letters: false }), el('div', {}, el('span', { className: res[1], textContent: res[0] }), el('small', { textContent: g.me === 'w' ? g.black : g.white }), el('small', { textContent: new Date(g.at).toLocaleDateString() }))); };
-    show(el('div', { style: 'display:grid;gap:14px' }, el('h1', { textContent: 'Pick a finished game' }), games.length ? el('div', { className: 'list' }, games.map(card)) : el('div', { textContent: 'No finished games found.' }), paste(), btn(`Not ${user}?`, () => askName())));
+    show(el('div', { style: 'display:grid;gap:14px' }, el('h1', { textContent: 'Pick a finished game' }), games.length ? el('div', { className: 'list' }, games.map((g, i) => { const c = card(g); c.style.setProperty('--i', Math.min(i, 14)); return c; })) : el('div', { textContent: 'No finished games found.' }), paste(), btn(`Not ${user}?`, () => askName())));
   } catch (e) { if (turn === mineNow) note('That did not work', e.message, btn('Try again', () => pick(), 'go')); }
 }
 const paused = () => (refresh = start, note('Paused', 'You have a Daily game running. This stays off until it ends.', btn('Check again', start, 'go')));
@@ -390,4 +570,6 @@ async function find(name, user) {
     }
   } catch (e) { if (turn === mineNow) note('That did not work', e.message, btn('Try again', again, 'go')); }
 }
-fetch('pieces.svg').then(r => r.text()).then(t => { $('sprite').append(document.importNode(new DOMParser().parseFromString(t, 'image/svg+xml').documentElement, true)); document.querySelectorAll('.logo').forEach(l => l.replaceWith(man('wn', 'logo'))); if (alone || now) start(); if (!alone) move('where'); });
+fetch('pieces.svg').then(r => r.text()).then(t => { $('dot').append(icon('check-fat')); $('sprite').append(document.importNode(new DOMParser().parseFromString(t, 'image/svg+xml').documentElement, true)); document.querySelectorAll('.logo').forEach(l => l.replaceWith(crisp(svg('svg', { viewBox: '1.5 2.1 37 37', class: 'logo', 'aria-hidden': 'true' }, svg('use', { href: '#ln' }))))); if (alone && location.hash === '#open') handOver(); else if (alone || now) start(); if (!alone) move('where'); });
+// The game the panel was showing when its knight was pressed.
+async function handOver() { const { handoff } = await chrome.storage.local.get('handoff'); if (!handoff) return start(); await chrome.storage.local.remove('handoff'); refresh = start; look(handoff.pgn, handoff.me); }
