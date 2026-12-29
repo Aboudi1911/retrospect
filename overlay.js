@@ -127,7 +127,7 @@ const opensItself = async () => (await chrome.storage.local.get('autoOpen')).aut
 addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('settings').hidden) settings(false); else if (!alone) move('small'); });
 
 // Where the two buttons at the end of Settings go.
-const LINKS = [['bug', 'Report a bug or suggest something', 'https://github.com/Aboudi1911/retrospect/issues/new'], ['linkedin', 'Made by Aboudi on LinkedIn', 'https://www.linkedin.com/in/aboudi-razzouk/']];
+const LINKS = [['bug', 'Report a bug or suggest something', 'https://github.com/Aboudi1911/retrospect/issues/new'], ['github', 'Made by Aboudi on GitHub', 'https://github.com/Aboudi1911']];
 // ---------- Settings: a page over the current one, which stays as it is behind it ----------
 const wear = id => { document.documentElement.dataset.theme = THEMES.some(t => t.id === id) ? id : THEMES[0].id; repaint(); };
 chrome.storage.local.get('theme').then(s => wear(s.theme));
