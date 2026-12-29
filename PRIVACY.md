@@ -30,6 +30,8 @@ This is used on the spot. It has no access to other websites.
 - No selling or sharing of data, and no use for anything other than reviewing your games.
 - It never asks for your Chess.com password.
 
+In Firefox, the install screen says Retrospect handles personally identifying information. That is the username described above.
+
 The use of information received by Retrospect complies with the Chrome Web Store User Data Policy, including the Limited Use requirements.
 
 ## Deleting your data

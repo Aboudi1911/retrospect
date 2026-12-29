@@ -13,6 +13,8 @@ Works in Chrome, Edge and Brave on a computer.
 2. Open `chrome://extensions` and switch on **Developer mode** in the top right.
 3. Press **Load unpacked** and choose the unzipped `retrospect-main` folder.
 
+This download is for those browsers only. Firefox needs its own version, which will be offered through Firefox Add-ons.
+
 A **Retrospect** tab now sits on the right edge of every Chess.com page.
 
 **To update:** download it again, replace the old folder, and press the reload arrow on Retrospect in `chrome://extensions`.

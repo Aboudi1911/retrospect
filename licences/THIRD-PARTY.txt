@@ -5,7 +5,7 @@ Parts made by others:
 
 Stockfish 18 lite, single-threaded, by the Stockfish developers and Nathan Rugg. GPLv3.
   Unmodified files from the npm package stockfish 18.0.8.
-  Source code: https://github.com/nmrugg/stockfish.js and https://github.com/official-stockfish/Stockfish
+  Source code: https://github.com/nmrugg/stockfish.js/tree/93c994592dcf3b4b21052ab925e9b534df9c0918 and https://github.com/official-stockfish/Stockfish
 chess.js 1.4.0 by Jeff Hlywa. BSD-2-Clause, see chess-js.txt.
 Chess pieces (pieces.svg) and the knight logo by Cburnett and Rfc1394, adapted by shaack for cm-chessboard.
   CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/
