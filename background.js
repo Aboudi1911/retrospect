@@ -2,7 +2,9 @@ import { finishedGames, latestGames, runningGames, isGame } from './lib/games.js
 
 // Every chess.com page gets a small tab on its right edge. It sits idle until it is pulled out, or until the game in that
 // browser tab has ended. "Ended" means Chess.com lists it as finished in its published data. Nothing is analysed before that.
-// Besides a tab's address and title, one thing is noticed on the page: that the end-of-game pop-up is showing (only that it is there, see OVER).
+// Besides a tab's address and title, the page is used for two things. One is noticing that the end-of-game pop-up is showing
+// (only that it is there, see OVER). The other is taking a finished
+// game through Share, which is off until you turn it on in Settings and accept the risk (pageImport).
 const PAGE = chrome.runtime.getURL('overlay.html');
 const TAB = 52; // width of the column the tab stands in; the same number is in overlay.css
 const SHAPES = { a: [52, 236], b: [52, 52], c: [52, 52], d: [34, 176], f: [50, 210] }; // width and height of each tab; the same as in overlay.js
@@ -151,9 +153,38 @@ chrome.action.onClicked.addListener(async tab => {
 });
 // The frame asks to move, or with 'where' only asks how it is placed. The answer is its new place.
 chrome.runtime.onMessage.addListener((msg, sender, answer) => {
+  if (msg === 'import' && sender.tab) {
+    chrome.storage.local.get('pageImport').then(s => s.pageImport === true ? chrome.scripting.executeScript({ target: { tabId: sender.tab.id }, func: copyFromShare }) : [{ result: { missing: 'permission in Settings' } }]).then(r => answer(r[0]?.result), () => answer({ missing: 'page' })); return true;
+  }
   if (!/^(small|open|where|((plan|still):)?(peek|mid|full|max|board)|plan:(bigger|smaller|now))$/.test(msg) || !sender.tab) return;
   frame(sender.tab.id, msg).then(answer, () => answer('none')); return true;
 });
+
+// Import current: run by its button, by Analyse, or after a game when Analyse automatically is on. Does what you would do by hand: opens Share, picks PGN, turns timestamps on,
+// copies the text and closes Share again. Returns { pgn } or { missing: the part it could not find }.
+async function copyFromShare() {
+  const find = (list, ok = () => true) => [...document.querySelectorAll(list)].find(e => ok(e)), pause = ms => new Promise(done => setTimeout(done, ms));
+  const until = async (look, ms = 4000) => { for (const end = Date.now() + ms; ;) { const got = look(); if (got || Date.now() > end) return got; await pause(80); } };
+  const SHARE = 'button[aria-label="Share"],[data-cy="sidebar-share-icon"],[data-cy="analysis-secondary-controls-menu-open-share"],[data-cy="share-button"],button.share-button-component,#shareMenuButton';
+  const TEXT = 'textarea.share-menu-tab-pgn-textarea,.share-menu-tab-pgn-textarea textarea,textarea[name="pgn"]', TAB = '#tab-pgn,[data-tab="pgn"]';
+  const box = () => find(TEXT), wasOpen = !!box();
+  if (!wasOpen) {
+    let share = find(SHARE);
+    if (!share) { find('.game-controls-secondary-more > button,.game-controls-secondary-button > button')?.click(); share = await until(() => find(SHARE), 1500); }
+    if (!share) return { missing: 'Share button' };
+    share.click();
+    const tab = await until(() => box() || find(TAB) || find('dialog button,[role="dialog"] button,[role="tab"],[class*="share-menu"] button', e => e.textContent.trim() === 'PGN'));
+    if (!tab) return { missing: 'PGN tab' };
+    if (tab !== box()) tab.click();
+  }
+  const close = () => { if (!wasOpen) ['.share-menu-component [aria-label="Close"]', '[class*="share-menu"] [aria-label="Close"]', 'dialog [aria-label="Close"]', '[role="dialog"] [aria-label="Close"]', '.cc-close-button-component', '.ui_outside-close-component'].map(s => find(s)).find(Boolean)?.click(); }; // Share's own button first, not the pop-up's
+  if (!await until(() => box()?.value.trim())) { close(); return { missing: 'PGN text' }; }
+  const named = e => /time ?stamp/i.test([e.id, e.name, e.getAttribute('aria-label'), ...[...e.labels || []].map(l => l.textContent), e.closest('label,[class*="timestamp"]')?.textContent].join(' '));
+  const timed = () => /\[%(clk|timestamp) /.test(box()?.value || ''), switchFor = () => find('#tab-pgn-timestamps') || find('input[type="checkbox"],[role="switch"],[role="checkbox"]', named), stamps = timed() ? null : await until(switchFor, 1200);
+  if (stamps && !(stamps.checked ?? stamps.getAttribute('aria-checked') === 'true')) { stamps.click(); await until(timed, 2000); }
+  const pgn = box()?.value || ''; close();
+  return pgn.trim() ? { pgn } : { missing: 'PGN text' };
+}
 
 // ---------- Noticing that a game has ended ----------
 const MINUTE = 60000, GIVE_UP = 180 * MINUTE;

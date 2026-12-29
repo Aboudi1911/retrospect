@@ -44,7 +44,7 @@ Then press **My mistakes**, or **From the start** to walk through every move.
 | See the better move | **Show**, then **Play it out** |
 | Find a better move yourself | **Try it** |
 | Review an older game | **Other games** |
-| Review a game against a bot | Copy its PGN from Chess.com, then **Paste a game instead** |
+| Review a game against a bot | [Paste its PGN](#find-a-pgn), or turn on [Import from the page](#import-from-the-page) |
 | Make the panel bigger or smaller | The two arrows at the top right, or drag its edge |
 | Open the game in its own tab | The knight at the top of the panel |
 | Change the colours or the side tab | The cog |
@@ -55,10 +55,28 @@ Then press **My mistakes**, or **From the start** to walk through every move.
 | --- | --- |
 | ![Accuracy and move counts for both players](docs/2-overview.png) | ![The better move on the board](docs/3-better-move.png) |
 
+### Find a PGN
+
+A PGN is the text of a game. To copy one from Chess.com:
+
+1. Open the finished game.
+2. Press the **Share** icon below the moves.
+3. Choose **PGN**, and tick the clock if you want move times.
+4. Copy the text. In Retrospect, open **Paste a game instead**, paste it and press **Look**.
+
+### Import from the page
+
+This reviews a game as soon as it ends, bots included, without waiting for Chess.com to list it. It is **off** until you turn it on in Settings, under **At your own risk**.
+
+> [!WARNING]
+> It presses Share on the Chess.com page for you and copies the finished game. [Chess.com's user agreement](https://www.chess.com/legal/user-agreement) bans automated tools that copy from its site, so Chess.com could limit or close your account. You use it at your own risk.
+
+Once it is on, press **Analyse** after a game, or switch on **Analyse automatically**. Turn it off again in the same place.
+
 ## Good to know
 
 - **Finished games only.** It gives no help during play, and pauses while you have a Daily game running. It can't see a live game in another tab, so finish that first.
-- **Public games only.** Games come from Chess.com's published data. It never clicks on or copies from the page. It only notices that the end-of-game pop-up has appeared.
+- **Public games by default.** Games come from Chess.com's published data. Unless you turn on [Import from the page](#import-from-the-page), it never clicks on or copies from the page. It only notices that the end-of-game pop-up has appeared.
 - **Its own accuracy score.** It uses Lichess's published formula, so the number differs from Chess.com's.
 - **No AI, account or tracking.** The Stockfish engine runs on your computer. See [Privacy](PRIVACY.md).
 

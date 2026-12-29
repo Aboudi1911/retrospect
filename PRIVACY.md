@@ -7,9 +7,9 @@ Retrospect keeps your data in your own browser. The only thing it sends anywhere
 ## What it keeps in your browser
 
 - Your Chess.com username, after you type it or tap it.
-- The games you paste in, up to the newest 200.
+- The games you paste in or import, up to the newest 200.
 - Finished reviews, up to the newest 60, so they open quickly.
-- Your settings: theme, side tab, panel size and whether it opens by itself.
+- Your settings: theme, side tab, panel size, whether it opens by itself, and whether importing from the page is on.
 - For a moment, the game you open in its own tab.
 
 ## What it sends
@@ -21,9 +21,10 @@ The chess engine runs on your computer. Your games are not sent anywhere to be a
 ## What it sees on Chess.com pages
 
 - The address and title of your open Chess.com tabs, to know which game a tab shows and who played it.
-- Whether the end-of-game pop-up is showing. It does not read the pop-up, the board, the moves, chat or messages.
+- Whether the end-of-game pop-up is showing. It does not read the pop-up, the board, chat or messages.
+- Only if you turn on **Import from the page** in Settings: the finished game's PGN, which holds the players' names, the moves and the times. Retrospect presses Share on the page and copies it. This is off until you accept a warning, and the game stays in your browser.
 
-This is used on the spot. It has no access to other websites.
+The address, title and pop-up are used on the spot. Retrospect has no access to other websites.
 
 ## What it never does
 

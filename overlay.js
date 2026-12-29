@@ -5,7 +5,7 @@ import { explain } from './lib/captions.js';
 import { KINDS, kindOf, isBad, label as sign } from './lib/kinds.js';
 import { say } from './lib/words.js';
 import { icon } from './lib/icons.js';
-import { crisp, repaint } from './lib/paint.js';
+import { crisp, repaint, snap } from './lib/paint.js';
 import { THEMES } from './lib/themes.js';
 import { clockText } from './lib/times.js';
 const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
@@ -20,7 +20,9 @@ let R = null, player = null, busy = false, refresh = () => start(); // `refresh`
 // The toolbar icon has hidden the panel. Pulling it out again starts from here.
 const hidden = () => { turn++; if (!R) { progress(); show(); refresh = start; } placed('small'); }; // emptying the screen also stops an analysis
 $('back').onclick = () => flow(size, overview, true);
-$('refresh').onclick = () => refresh();
+let can = false; // whether you have allowed taking games from the page
+const allowed = chrome.storage.local.get('pageImport').then(s => { can = s.pageImport === true; });
+$('refresh').onclick = () => refresh(); $('import').onclick = () => importCurrent();
 // ---------- The drawer: a tab on the right edge that pulls the panel out ----------
 const alone = window.top === window; document.body.classList.add(alone ? 'alone' : 'peek'); $('small').hidden = alone;
 let size = alone ? 'full' : 'small'; // or 'peek': only the numbers, beside the page; or 'mid': one column with the board
@@ -51,14 +53,14 @@ function stretch() {
 }
 new ResizeObserver(() => { if (!easing && size === 'peek' && !flowing) tall = $('shell').offsetHeight; }).observe($('shell'));
 // The panel is this large, tab included. It stands on the right side of a frame that is always as large as the panel can get.
-let box = [492, 660]; const dims = (w, h) => { box = [w, h]; const s = document.documentElement.style; s.setProperty('--w', w + 'px'); s.setProperty('--h', h + 'px'); };
+let box = [492, 660]; const dims = (w, h) => { box = [w, h]; const s = document.documentElement.style; s.setProperty('--w', w + 'px'); s.setProperty('--h', h + 'px'); requestAnimationFrame(snap); };
 // Comes out of the edge as the small panel, whatever size it had before.
 const peep = async () => { const p = await chrome.runtime.sendMessage('plan:peek').catch(() => null); if (p) dims(p.w, p.h); return move('peek'); };
 const move = size => chrome.runtime.sendMessage(size).then(placed);
 if (!alone) {
   let home; new ResizeObserver(() => fit()).observe($('settings')); chrome.tabs.getCurrent().then(t => { home = t.id; chrome.storage.local.get('tab').then(s => wearTab(s.tab)); });
   chrome.runtime.onMessage.addListener((msg, sender) => { if ((msg?.tabId ?? sender.tab?.id) !== home) return;
-    if (msg.away) unfoldTab(false); else if (msg.box) { if (!flowing && !moving) dims(...msg.box); } else if (msg.flow) flow(msg.flow); else if (msg.size === 'none') hidden(); else if (msg.size) placed(msg.size); else if (msg.over) gameOver(); else if (msg.begin && !R && !busy) start(); else if (msg.news && !R && size === 'small') $('dot').hidden = false;
+    if (msg.away) unfoldTab(false); else if (msg.box) { if (!flowing && !moving) dims(...msg.box); } else if (msg.flow) flow(msg.flow); else if (msg.size === 'none') hidden(); else if (msg.size) placed(msg.size); else if (msg.over) gameOver(); else if (msg.begin && !R && !busy && !importing) start(); else if (msg.news && !R && size === 'small') $('dot').hidden = false;
   });
   // The small panel is fitted to its contents, on every screen.
   fit = () => { if (Date.now() < quiet) return; const inside = $($('app').hidden ? 'settings' : 'app').firstElementChild; if (inside && document.body.classList.contains('peek')) chrome.tabs.sendMessage(home, { fit: Math.ceil(document.querySelector('header').offsetHeight + inside.getBoundingClientRect().height + parseFloat(getComputedStyle(inside).marginTop) + 39) }).catch(() => {}); };
@@ -114,7 +116,7 @@ const unfoldTab = out => {
   const tab = $('tab'), was = tab.classList.contains('out'); out &&= shape === 'c' && size === 'small';
   if (out) { clearTimeout(tucking); fitTab(true); tab.classList.add('out'); } else if (was) { clearTimeout(tucking); tab.classList.remove('out'); tucking = setTimeout(fitTab, 260); }
 };
-const wearTab = id => { shape = SHAPES[id] ? id : 'c'; document.documentElement.dataset.tab = shape; $('tab').classList.remove('out'); fitTab(); repaint(); };
+const wearTab = id => { shape = SHAPES[id] ? id : 'c'; document.documentElement.dataset.tab = shape; $('tab').classList.remove('out'); fitTab(); repaint(); snap(); };
 $('open').addEventListener('pointerenter', () => unfoldTab(true));
 // The name can be tucked in again without the pointer being seen to leave, so any movement over the knight counts too.
 $('open').addEventListener('pointermove', e => { if (!e.buttons && !$('tab').classList.contains('out')) unfoldTab(true); }); $('open').addEventListener('pointerleave', () => unfoldTab(false));
@@ -129,7 +131,7 @@ const LINKS = [['bug', 'Report a bug or suggest something', 'https://github.com/
 // ---------- Settings: a page over the current one, which stays as it is behind it ----------
 const wear = id => { document.documentElement.dataset.theme = THEMES.some(t => t.id === id) ? id : THEMES[0].id; repaint(); };
 chrome.storage.local.get('theme').then(s => wear(s.theme));
-chrome.storage.onChanged.addListener(c => { if (c.theme) wear(c.theme.newValue); if (c.tab) wearTab(c.tab.newValue); });
+chrome.storage.onChanged.addListener(c => { if (c.theme) wear(c.theme.newValue); if (c.tab) wearTab(c.tab.newValue); if (c.pageImport) { can = c.pageImport.newValue === true; if (!R && !busy && !importing) refresh(); } if (c.autoAnalyse) document.querySelectorAll('.after input').forEach(b => { b.checked = !!c.autoAnalyse.newValue; }); });
 async function settings(open) {
   const user = open && await savedName(); document.body.classList.toggle('settings', open); $('app').hidden = open; $('settings').hidden = !open; if (!open) { $('settings').replaceChildren(); stretch(); return fit(); }
   const part = (title, ...kids) => el('section', {}, el('h2', { textContent: title }), ...kids);
@@ -137,7 +139,7 @@ async function settings(open) {
     const b = el('button', { role: 'radio', onclick: () => { chrome.storage.local.set({ theme: t.id }); wear(t.id); mark(); } }, el('i', {}, [1, 2, 3, 4].map(() => el('u'))), el('span')); b.dataset.theme = t.id; return b;
   })), mark = () => [...themes.children].forEach((b, i) => { const on = b.dataset.theme === document.documentElement.dataset.theme; b.setAttribute('aria-checked', on); b.lastChild.replaceChildren(...(on ? [icon('check-fat')] : []), THEMES[i].name); });
   themes.setAttribute('aria-label', 'Theme'); mark();
-  $('settings').replaceChildren(el('div', { className: 'set' }, el('h1', { textContent: 'Settings' }), part('Theme', themes), alone ? null : part('Side tab', tabChoice()), alone ? null : part('After a game', openSwitch()),
+  $('settings').replaceChildren(el('div', { className: 'set' }, el('h1', { textContent: 'Settings' }), part('Theme', themes), alone ? null : part('Side tab', tabChoice()), alone ? null : part('After a game', openSwitch()), importChoice(part),
     el('section', { className: 'who' }, el('span', {}, el('small', { textContent: 'Your Chess.com username' }), user || 'Not set yet'), btn(user ? 'Change' : 'Set', () => { settings(false); R = null; view = null; askName(); })),
     el('div', { className: 'links' }, LINKS.map(([i, text, href]) => el('a', { href, target: '_blank', rel: 'noopener noreferrer' }, icon(i), text))),
     el('div', { className: 'by' }, `Version ${chrome.runtime.getManifest().version}. `, document.querySelector('footer span').dataset.full)));
@@ -207,7 +209,7 @@ function graph(at, onMove) {
   return box;
 }
 const mine = s => R.me === 'w' ? C.whiteChance(s) : 1 - C.whiteChance(s), flip = () => R.me === 'b';
-const note = (title, text, ...more) => { progress(); $('back').hidden = true; $('refresh').hidden = busy; show(el('div', { className: 'mid' }, el('h1', { textContent: title }), text ? el('div', { textContent: text }) : null, ...more)); };
+const note = (title, text, ...more) => { progress(); $('back').hidden = true; $('refresh').hidden = busy; $('import').hidden = busy || alone || !can; show(el('div', { className: 'mid' }, el('h1', { textContent: title }), text ? el('div', { textContent: text }) : null, ...more)); };
 
 // ---------- Engine (only started for a game that has ended) ----------
 let engine = null;
@@ -289,9 +291,9 @@ function numbers(row) {
 }
 // The same numbers before anything is known. `foot` is a progress bar once it is working.
 function blank(foe, foot) {
-  clearInterval(player); view = null; $('back').hidden = $('refresh').hidden = true; if (!foot) { progress(); refresh = () => blank(); }
+  clearInterval(player); view = null; $('back').hidden = $('refresh').hidden = $('import').hidden = true; if (!foot) { progress(); refresh = () => blank(); }
   show(el('div', { className: 'side blank' }, what(), el('div', { className: 'rings' }, ring(undefined, 'You', 'var(--you)'), ring(undefined, foe || 'Opponent', 'var(--foe)')), el('div', { className: 'kinds' }, MAIN.map(k => line(k, '??', '??', 1))),
-    foot || el('div', { className: 'row' }, btn(pageGame ? 'Find this game' : 'Find my game', () => pageGame ? start() : pick(), 'go')), paste()));
+    foot || el('div', { className: 'row' }, can ? btn('Analyse', () => importCurrent(), 'go') : btn(pageGame ? 'Find this game' : 'Find my game', () => pageGame ? start() : pick(), 'go'), can ? btn('Other games', () => pick()) : null), alone || !can ? null : autoSwitch(), foot || can ? null : paste()));
 }
 function working(text, foe) { const fill = el('i'), label = el('div', { textContent: text }); blank(foe, el('div', { className: 'work' }, el('div', { className: 'bar' }, fill), label)); return { fill, label }; }
 // A small drawing of each tab shape, to choose between.
@@ -306,9 +308,32 @@ function openSwitch() {
   opensItself().then(on => { box.checked = on; });
   return el('label', { className: 'auto' }, box, el('span', {}, 'Open by itself', el('small', { textContent: 'Slides out when a game ends or a review is ready. Off, a dot shows instead.' })));
 }
+// Off unless you turn it on, because then the page is read after every game without a press.
+function autoSwitch() {
+  const box = el('input', { type: 'checkbox', onchange: () => chrome.storage.local.set({ autoAnalyse: box.checked }) }); box.setAttribute('role', 'switch');
+  chrome.storage.local.get('autoAnalyse').then(a => { box.checked = !!a.autoAnalyse; });
+  return el('label', { className: 'auto after' }, box, el('span', {}, 'Analyse automatically', el('small', { textContent: 'Takes each finished game from the page, without a press' })));
+}
+// Taking games from the page. Turning it on first shows what that means, and nothing changes until you accept.
+function importChoice(part) {
+  const box = el('input', { type: 'checkbox', checked: can }), more = el('div'); box.setAttribute('role', 'switch');
+  const set = on => { can = box.checked = on; chrome.storage.local.set(on ? { pageImport: true } : { pageImport: false, autoAnalyse: false }); more.replaceChildren(...(on ? [autoSwitch()] : [])); fit(); };
+  box.onchange = () => {
+    if (!box.checked) return set(false);
+    box.checked = false; const yes = btn('I accept the risk', () => { set(true); box.focus(); }, 'go');
+    more.replaceChildren(el('div', { className: 'warning', role: 'alert' }, el('b', { textContent: 'Before you turn this on' }), el('ul', {}, [
+      'It presses Share on the Chess.com page for you and copies the finished game.',
+      'Chess.com\'s user agreement bans automated tools that copy from its site, so it could limit or close your account.',
+      'It can stop working whenever Chess.com changes its page.',
+      'You use it at your own risk. Without it, Retrospect uses only your public games.',
+    ].map(s => el('li', { textContent: s }))), el('div', { className: 'row' }, yes, btn('Keep it off', () => { more.replaceChildren(); fit(); box.focus(); })))); fit(); more.scrollIntoView({ block: 'nearest' }); yes.focus({ preventScroll: true });
+  };
+  if (can) more.append(autoSwitch());
+  return part('At your own risk', el('label', { className: 'auto' }, box, el('span', {}, 'Import from the page', el('small', { textContent: 'Reviews a game as soon as it ends, bots included. Carries a risk to your account.' }))), more);
+}
 function overview() {
   clearInterval(player); view = left = null; $('back').hidden = true;
-  progress(); $('refresh').hidden = true;
+  progress(); $('refresh').hidden = $('import').hidden = true;
   const t = R.game.tags, foe = R.me === 'w' ? t.Black : t.White, last = R.game.moves.at(-1), n = (k, mineOnly) => R.kinds.filter((x, i) => x === k && (R.game.moves[i].color === R.me) === mineOnly).length;
   const top = Math.max(1, ...Object.keys(KINDS).flatMap(k => [n(k, true), n(k, false)]));
   const pace = c => { const all = R.game.spent.filter((t, i) => t !== null && R.game.moves[i].color === c); if (!all.length) return ''; const t = all.reduce((a, b) => a + b, 0) / all.length; return `${t < 1 ? t.toFixed(1) : t < 60 ? Math.round(t) : clockText(t)}${t < 60 ? 's' : ''}/move`; };
@@ -498,7 +523,7 @@ function askWhich(names, title, then) {
   note(title, 'Your name is kept in this browser and used only to ask Chess.com for your public games.', el('div', { className: 'row' }, names.map(n => btn(n, () => then(n), 'name'))));
 }
 const side = (g, user) => same(g.white?.username, user) ? 'w' : 'b';
-// A finished game that you copied yourself, by pressing Ctrl+V (Cmd+V on a Mac).
+// A finished game from Chess.com's own Share menu, by Import current or by pressing Ctrl+V (Cmd+V on a Mac).
 async function pasted(pgn) {
   pgn = G.withResult(pgn); const t = C.readTags(pgn);
   if (!G.hasEnded(t) || !t.White || !t.Black) { turn++; return note('No finished game there', 'That game has not ended yet.', btn('Back', start, 'go')); }
@@ -511,10 +536,21 @@ async function pasted(pgn) {
   if (!user) return askWhich(names, 'Which one is you?', async n => { await saveName(n); open(n); });
   const me = names.find(n => same(n, user)); me ? open(me) : askWhich(names, 'Whose side?', open);
 }
+// Presses Share on the page for you and takes the finished game's PGN, with its clock times.
+let importing = false, imported = 0;
+async function importCurrent() {
+  if (importing || !can) return; const mineNow = ++turn; importing = true; working('Importing the game');
+  const got = await chrome.runtime.sendMessage('import').catch(() => null); importing = false; imported = Date.now(); if (turn !== mineNow) return;
+  if (got?.pgn) return pasted(got.pgn);
+  note('Import did not work', `Could not find the ${got?.missing || 'page'} here. Open your finished game, then try again.`, btn('Try again', importCurrent, 'go'), btn('Other games', () => pick()), paste());
+}
 // The end-of-game pop-up has appeared. The address may be the same as for the game before, so an old review makes way.
 async function gameOver() {
-  turn++; R = null; settings(false); blank(); if (await opensItself()) peep(); else if (size === 'small') $('dot').hidden = false;
-  if (pageGame) start(); // waits until Chess.com lists the game, then opens it
+  if (importing || Date.now() - imported < 5000) return; // opening Share can hide the pop-up and bring it back
+  const mineNow = ++turn; R = null; settings(false); blank(); if (await opensItself()) peep(); else if (size === 'small') $('dot').hidden = false;
+  if (!can) { if (pageGame && turn === mineNow) start(); return; } // waits until Chess.com lists the game, then opens it
+  if (!(await chrome.storage.local.get('autoAnalyse')).autoAnalyse) return;
+  await new Promise(ok => setTimeout(ok, 800)); if (turn === mineNow) importCurrent(); // a moment for the page to finish the game
 }
 // Imported games are kept here, because games against bots are never in the published data.
 const keptGames = async () => Object.entries(await chrome.storage.local.get(null)).filter(([k]) => k.startsWith('game:')).sort((a, b) => b[1].at - a[1].at);
@@ -526,8 +562,8 @@ async function keepGame(pgn, me) {
 }
 addEventListener('paste', e => { if (R || e.target.closest?.('input,textarea')) return; const text = e.clipboardData.getData('text'); if (text.trim()) { e.preventDefault(); pasted(text); } });
 function paste() {
-  const area = el('textarea', { rows: 5, spellcheck: false }); area.setAttribute('aria-label', 'Finished game as PGN');
-  return el('details', {}, el('summary', { textContent: 'Paste a game instead' }), area, btn('Look', () => pasted(area.value), 'go'));
+  const area = el('textarea', { rows: 3, spellcheck: false }); area.setAttribute('aria-label', 'Finished game as PGN');
+  return el('details', {}, el('summary', { textContent: 'Paste a game instead' }), el('div', { className: 'how' }, 'The PGN is the text of your game. To get it:', el('ol', {}, ['Open the finished game on Chess.com', 'Press the Share icon below the moves', 'Choose PGN, and tick the clock to include move times', 'Copy the text and paste it here'].map(s => el('li', { textContent: s })))), area, btn('Look', () => pasted(area.value), 'go'));
 }
 async function pick() {
   const user = await savedName(), mineNow = ++turn; if (!user) return askName(); R = null; refresh = pick; clearInterval(player); wait('Finding your games');
@@ -564,12 +600,12 @@ async function find(name, user) {
       const g = (await (n ? G.latestGames(name, here) : G.finishedGames(name, here))).find(here); if (turn !== mineNow) return;
       if (g) { turn++; return g.rules === 'chess' ? look(g.pgn, side(g, name)) : note('Standard chess only', 'Variants do not work yet.', btn('Other games', () => pick(), 'go')); }
       const others = btn('Other games', () => pick());
-      if (n === CHECKS.length) return note('Still not there', 'Chess.com has not listed this game yet.', btn('Check again', again, 'go'), others, paste());
-      if (!n) note('Waiting for this game', 'It opens by itself once Chess.com lists it, which can take several minutes.', el('div', { className: 'bar wait' }, el('i')), others, paste());
+      if (n === CHECKS.length) return note('Still not there', 'Chess.com has not listed this game yet.', alone || !can ? null : btn('Import current', importCurrent, 'go'), btn('Check again', again, alone || !can ? 'go' : ''), others, paste());
+      if (!n) note('Waiting for this game', 'It opens by itself once Chess.com lists it, which can take several minutes.', el('div', { className: 'bar wait' }, el('i')), alone || !can ? null : btn('Import current', importCurrent, 'go'), others, paste());
       await new Promise(ok => setTimeout(ok, CHECKS[n] * 1000)); if (turn !== mineNow) return;
     }
   } catch (e) { if (turn === mineNow) note('That did not work', e.message, btn('Try again', again, 'go')); }
 }
-fetch('pieces.svg').then(r => r.text()).then(t => { $('dot').append(icon('check-fat')); $('sprite').append(document.importNode(new DOMParser().parseFromString(t, 'image/svg+xml').documentElement, true)); document.querySelectorAll('.logo').forEach(l => l.replaceWith(crisp(svg('svg', { viewBox: '1.5 2.1 37 37', class: 'logo', 'aria-hidden': 'true' }, svg('use', { href: '#ln' }))))); if (alone && location.hash === '#open') handOver(); else if (alone || now) start(); if (!alone) move('where'); });
+allowed.then(() => fetch('pieces.svg')).then(r => r.text()).then(t => { $('dot').append(icon('check-fat')); $('sprite').append(document.importNode(new DOMParser().parseFromString(t, 'image/svg+xml').documentElement, true)); document.querySelectorAll('.logo').forEach(l => l.replaceWith(crisp(svg('svg', { viewBox: '0 0 40 40', class: 'logo', 'aria-hidden': 'true' }, svg('use', { href: '#ln' }))))); if (alone && location.hash === '#open') handOver(); else if (alone || now) start(); if (!alone) move('where'); });
 // The game the panel was showing when its knight was pressed.
 async function handOver() { const { handoff } = await chrome.storage.local.get('handoff'); if (!handoff) return start(); await chrome.storage.local.remove('handoff'); refresh = start; look(handoff.pgn, handoff.me); }

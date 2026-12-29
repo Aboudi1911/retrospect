@@ -86,7 +86,7 @@ main:has(.two){padding:12px 16px 12px 14px;overflow:hidden;align-content:stretch
 .card{flex:1 1 0;min-height:0;display:flex;flex-direction:column;border:1.5px solid var(--outline);border-radius:12px;background:var(--card);overflow:hidden}
 .about,.detail{display:grid;gap:8px;align-content:start;background:var(--card)}.about{flex:none;padding:12px 14px 14px;position:relative;z-index:3}
 /* The details lie over the top of the list (see unfold in overlay.js). */
-.card{position:relative}.detail{position:absolute;top:var(--head);left:0;right:0;z-index:2;padding:0 14px 14px;border-bottom:1px solid var(--outline)}.detail:empty{display:none}
+.card{position:relative}.detail{position:absolute;top:var(--head);left:0;right:0;z-index:2;padding:12px 14px 14px;border-bottom:1px solid var(--outline)}.detail:empty{display:none}
 .meta{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--soft);font-size:14px;font-weight:600;min-height:26px}.meta>span:first-child{white-space:pre;overflow:hidden;text-overflow:ellipsis}.head h1{font-size:23px;line-height:1.2;letter-spacing:-.01em;margin-top:6px}
 .pill{flex:none;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:var(--ink)}.pill .label{width:26px;height:26px}
 .cost{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px}.cost b{font-size:17px;font-weight:600;line-height:1.25}.cost button{flex:none}
@@ -121,14 +121,14 @@ main:has(.two){padding:12px 16px 12px 14px;overflow:hidden;align-content:stretch
 /* ---------- Narrow panels: one column, the board under the header ---------- */
 @container panel (max-width:860px){
   main{--strip:32px;--top:32px;--gap:10px}
-  .two{--board:min(100cqw - 74px,100cqh - 474px);grid-template:auto minmax(0,1fr)/minmax(0,1fr)}.two>.b{justify-self:center}.two>.b:not(:has(.eval)){padding-left:0}
+  .two{--board:min(100cqw - 74px,100cqh - 487px);grid-template:auto minmax(0,1fr)/minmax(0,1fr)}.two>.b{justify-self:center}.two>.b:not(:has(.eval)){padding-left:0}
   main:has(.two){padding:0 16px 12px 14px}.two>.side{padding-top:0;justify-content:space-between;gap:10px}.steer{gap:10px}.steer .graph{height:clamp(64px,100cqh - 100cqw - 440px,84px)}
   .sum>.b{display:none}
   .play{--board:min(100cqw - 74px,100cqh - 480px)}.play:has(.tally){--board:min(100cqw - 74px,100cqh - 540px)}.frames{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;position:relative}.frames button{flex:0 0 76px;border-width:3px}.frames em{width:20px;height:20px;font-size:12px;line-height:20px}
   /* The list takes all the room that is left. Where that is under two rows it wraps into a second column, which is cut off. */
   .card{flex-wrap:wrap;align-content:flex-start;overflow:clip}.about,.list-moves{width:100%}.list-moves{flex:1 1 74px}
 }
-@container panel (max-width:860px) and (max-height:760px){.play .frames,.play .tally{display:none}.play,.play:has(.tally){--board:min(100cqw - 74px,100cqh - 340px)}main{--strip:26px;--top:26px}.two:not(.play){--board:min(100cqw - 74px,100cqh - 386px)}.about{padding:5px 12px 8px}.about,.detail,.two>.side,.steer{gap:6px}.head h1{font-size:20px;margin-top:0}.steer .graph{height:40px}.cost,.cost button,.could button,.steer button{min-height:38px}.cost button,.could button{padding-block:4px}.could{padding-block:5px}.strip canvas{width:22px;height:22px}}
+@container panel (max-width:860px) and (max-height:760px){.play .frames,.play .tally{display:none}.play,.play:has(.tally){--board:min(100cqw - 74px,100cqh - 340px)}main{--strip:26px;--top:26px}.two:not(.play){--board:min(100cqw - 74px,100cqh - 396px)}.about{padding:5px 12px 8px}.detail{padding:8px 12px 10px}.about,.detail,.two>.side,.steer{gap:6px}.head h1{font-size:20px;margin-top:0}.steer .graph{height:40px}.cost,.cost button,.could button,.steer button{min-height:38px}.cost button,.could button{padding-block:4px}.could{padding-block:5px}.strip canvas{width:22px;height:22px}}
 /* The overview has more numbers than one move has, so it stays side by side for longer, and then shows its board only where there is height to spare. */
 @container panel (min-width:640px) and (max-width:860px){main:has(.sum){--strip:32px;--top:44px;--gap:24px;padding:12px 16px 12px 14px}.sum{--board:min(100cqh - 24px - var(--top) - var(--strip),100cqw - 74px - var(--gap) - var(--side));grid-template:minmax(0,1fr)/auto minmax(0,1fr)}.sum>.b{display:flex}.sum>.side{padding-top:44px;justify-content:start;gap:16px}}
 @container panel (max-width:639px){
@@ -164,3 +164,5 @@ main:has(.two){padding:12px 16px 12px 14px;overflow:hidden;align-content:stretch
 .fresh .kind u{animation:grow .7s .25s var(--ease) both;transform-origin:left}.fresh .kind .l u{transform-origin:right}.fresh .graph svg{animation:draw 1s .3s var(--ease) both}
 .list button{animation:rise .45s calc(var(--i,0)*30ms) var(--ease) backwards}
 @media(prefers-reduced-motion:reduce){.extra,.numbers,.more .icon,.sum>.b,.sliding *{transition:none!important}.eval i,.eval b,.here,.bar i,#track i,button,.auto input,.auto input::after{transition:none}.list button{animation:none}button:active:not(:disabled),header button:active:not(:disabled){scale:none}}
+/* The warning before games may be taken from the page, and where to find a PGN */
+.warning{display:grid;gap:10px;margin-top:12px;padding:14px;border:2px solid var(--accent);border-radius:12px;background:var(--card);font-size:14px;font-weight:500}.warning b{font-size:15px}.warning ul,.how ol{margin:0;padding-left:20px;display:grid;gap:5px}.set .auto+div>.auto{margin-top:12px}.how{margin:10px 0;font-size:14px;font-weight:500}.how ol{margin-top:6px}
