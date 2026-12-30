@@ -9,7 +9,9 @@ let sprite = null, scene = null, making = null, game = null, where = '', last = 
 
 export function prepare(text) { sprite = text; document.body.append(canvas); canvas.hidden = true; if (!quiet.matches) return make(); }
 const make = () => making = board3d(canvas, sprite).then(s => { scene = s; size(); }, e => { console.warn(e); });
-const size = () => { const v = document.querySelector('.view:last-of-type'); if (!v || !scene) return; const b = box(v), w = v.clientWidth, h = innerHeight; X0 = b.left; Y0 = 0; canvas.style.left = X0 + 'px'; canvas.style.width = w + 'px'; canvas.style.height = h + 'px'; scene.size(w, h, Math.min(2, devicePixelRatio || 1)); };
+// As sharp as the screen, one drawn pixel for each of its own. A phone that cannot keep up gets a little less while the board moves, never while it rests.
+let share = 1, late = 0; const sharp = () => Math.min(3, devicePixelRatio || 1);
+const size = (full) => { const v = document.querySelector('.view:last-of-type'); if (!v || !scene) return; const b = box(v), D = full ? sharp() : Math.max(Math.min(2.5, sharp()), sharp() * share), w = Math.round(b.width * D) / D, h = Math.round(innerHeight * D) / D; X0 = b.left; Y0 = 0; canvas.style.left = X0 + 'px'; canvas.style.width = w + 'px'; canvas.style.height = h + 'px'; scene.size(w, h, D); };
 // New colours: the board is made again and drawn where it is.
 export async function recolour() { if (!sprite || quiet.matches) return; await make(); if (!canvas.hidden) return; const mid = document.querySelector('.results .mid'); if (mid && where === 'results') rest(mid); }
 
@@ -43,14 +45,14 @@ function pose(now) {
   return { c: o, men: travel(from.men, men, e, .3) };
 }
 function paint({ c, men }) { const dist = 1 / c.far; scene.draw({ ...c, dist, zoom: c.size * dist }, false, men.map(([x, y, z, a, id], i) => [id, x, y, game.white[i], z, a]).filter(m => m[5] > .01)); }
-function frame(now) { raf = 0; if (!goal) return; last = pose(now); stamp = now; paint(last); if (now - began < FLY || goal.art) raf = requestAnimationFrame(frame); else land(); }
+function frame(now) { raf = 0; if (!goal) return; const gap = now - stamp; last = pose(now); stamp = now; if (gap > 24 && gap < 200) late++; else late = Math.max(0, late - .5); if (late > 14 && share > .9) { share = .83; late = 0; size(); } paint(last); if (now - began < FLY || goal.art) raf = requestAnimationFrame(frame); else land(); }
 function land() { // the page's own board takes over
   cancelAnimationFrame(raf); raf = 0; if (!goal) return; const { hide, mid } = goal; if (hide) hide.style.visibility = ''; if (mid) rest(mid); last = null; goal = null; mid ? canvas.hidden = true : fade();
 }
 // Between the scores the board stays as a still picture, so the live one can stop.
 function rest(mid) {
-  if (!scene || !game) return; let g = spot(mid.closest('.view')); if (!g) return; canvas.hidden = false; size(); paint(g = spot(mid.closest('.view'))); canvas.hidden = true; const b = box(mid), D = Math.min(2, devicePixelRatio || 1), E = 10, pic = document.createElement('canvas'); pic.width = (b.width + 2 * E) * D; pic.height = (b.height + 2 * E) * D;
-  pic.getContext('2d').drawImage(canvas, -(b.left - X0 - E) * D, -(b.top - Y0 - E) * D); mid.replaceChildren(pic);
+  if (!scene || !game) return; let g = spot(mid.closest('.view')); if (!g) return; canvas.hidden = false; size(true); paint(g = spot(mid.closest('.view'))); canvas.hidden = true; const b = box(mid), D = sharp(), E = 10, x = Math.round((b.left - X0 - E) * D), y = Math.round((b.top - Y0 - E) * D), pic = document.createElement('canvas'); pic.width = Math.round((b.width + 2 * E) * D); pic.height = Math.round((b.height + 2 * E) * D); pic.style.cssText = `left:${x / D + X0 - b.left}px;top:${y / D + Y0 - b.top}px;width:${pic.width / D}px;height:${pic.height / D}px`;
+  pic.getContext('2d').drawImage(canvas, -x, -y); mid.replaceChildren(pic);
 }
 function fade() { canvas.classList.add('gone'); clearTimeout(going); going = setTimeout(() => { if (!goal) canvas.hidden = true; }, 220); }
 const wake = () => { clearTimeout(going); canvas.hidden = false; canvas.classList.remove('gone'); };

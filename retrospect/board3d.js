@@ -21,7 +21,7 @@ export async function board3d(canvas, svgText) {
   const H = .5, corners = R => { const ring = []; for (const [x, y, from] of [[8 - R, R, -90], [8 - R, 8 - R, 0], [R, 8 - R, 90], [R, R, 180]]) for (let i = 0; i <= 14; i++) { const a = (from + i * 90 / 14) * RAD; ring.push([x + R * Math.cos(a), y + R * Math.sin(a), a]); } return ring; };
   const soft = paper(8, 8), g = canvas.getContext('2d'); let W = 0, HT = 0, D = 1;
   // `cam` looks at (x, y, z) from `dist` away and puts it at (sx, sy) on the canvas; `zoom` is the lens.
-  return { men, size(w, h, d) { W = w; HT = h; D = d; canvas.width = w * d; canvas.height = h * d; soft.width = Math.ceil(w / 24) + 1; soft.height = Math.ceil(h / 24) + 1; },
+  return { men, size(w, h, d) { W = w; HT = h; D = d; canvas.width = Math.round(w * d); canvas.height = Math.round(h * d); soft.width = Math.ceil(w / 24) + 1; soft.height = Math.ceil(h / 24) + 1; },
     draw(cam, still, set = men) { // a man is [piece, x, y, white, height above the board, how solid]
       const F = cam.flat || 0, ring = corners(lerp(.6, .24, F)), P = cam.pitch * RAD, T = cam.turn * RAD, cP = Math.cos(P), sP = Math.sin(P), cT = Math.cos(T), sT = Math.sin(T);
       const at = (x, y, z = 0) => { const dx = cam.x - x, dy = y - cam.y, dz = z - cam.z, r = dx * cT - dy * sT, d = dx * sT + dy * cT, k = cam.zoom / Math.max(.4, cam.dist + d * cP - dz * sP); return [cam.sx - r * k, cam.sy - (d * sP + dz * cP) * k, k]; };
