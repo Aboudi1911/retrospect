@@ -10,6 +10,7 @@ import { THEMES } from './lib/themes.js';
 import { clockText } from './lib/times.js';
 import * as store from './store.js';
 import { el, svg, btn, man, board, path, gliding, stage, ring, icon, sign } from './draw.js';
+import { opening } from './opening.js';
 
 const app = document.getElementById('app'), BEST = 'var(--better-move)', LAST = 'var(--last)', DARK = 'var(--reply)';
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }, WORD = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen' };
@@ -272,4 +273,4 @@ function settings() {
 }
 
 wear(store.get('theme'));
-fetch('pieces.svg').then(r => r.text()).then(t => { document.getElementById('sprite').append(document.importNode(new DOMParser().parseFromString(t, 'image/svg+xml').documentElement, true)); history.replaceState({ name: 'home', depth: 0 }, ''); home(); });
+fetch('pieces.svg').then(r => r.text()).then(t => { document.getElementById('sprite').append(document.importNode(new DOMParser().parseFromString(t, 'image/svg+xml').documentElement, true)); history.replaceState({ name: 'home', depth: 0 }, ''); home(); opening(app.firstElementChild, t); });

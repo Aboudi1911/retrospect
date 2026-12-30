@@ -33,6 +33,11 @@ input[type=text]{height:50px;border:1.5px solid var(--rim);border-radius:11px;ba
 .me{display:flex;align-items:center;justify-content:space-between;gap:12px;height:44px}.me b{font-size:19px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .latest{width:100%;min-height:98px;padding:9px;gap:12px;border-radius:14px;border:0;background:var(--paper);text-align:left;margin-bottom:10px}.latest .board{width:78px}.latest .act{height:44px;padding:0 14px;border-radius:10px;background:var(--accent);color:var(--on-accent);display:flex;align-items:center}
 
+/* The opening: the picture waits under a live board, and the words come in after it, one row at a time. */
+.home>.scene{position:absolute;inset:0;width:100%;height:100%;transition:opacity .3s}.home>.scene.gone{opacity:0;pointer-events:none}.opening .art{visibility:hidden}
+.opening>*:not(.art,.scene){opacity:0;translate:0 14px;pointer-events:none}.opening.in>*:not(.art,.scene){opacity:1;translate:0;pointer-events:auto;transition:opacity .95s ease-out,translate 1.15s var(--ease)}.opening.in>.scene{pointer-events:none}
+.opening.in>.scene~*:nth-child(4){transition-delay:.16s}.opening.in>.scene~*:nth-child(5){transition-delay:.32s}.opening.in>.scene~*:nth-child(6){transition-delay:.48s}
+
 /* ---------- Games ---------- */
 .band{position:relative;flex:none;margin:calc(-1*var(--st)) -16px 0;padding:calc(6px + var(--st)) 16px 0;overflow:hidden;border-radius:0 0 22px 22px;background:var(--scene);color:var(--on-field)}
 .games .band{height:calc(156px + var(--st))}.games .band .art{width:290px;left:max(196px,50%);top:calc(44px + var(--st))}.games h1{position:relative;font-size:23px;margin-top:10px;max-width:calc(100% - 180px);max-height:28px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
