@@ -165,12 +165,15 @@ chrome.runtime.onMessage.addListener((msg, sender, answer) => {
 async function copyFromShare() {
   const find = (list, ok = () => true) => [...document.querySelectorAll(list)].find(e => ok(e)), pause = ms => new Promise(done => setTimeout(done, ms));
   const until = async (look, ms = 4000) => { for (const end = Date.now() + ms; ;) { const got = look(); if (got || Date.now() > end) return got; await pause(80); } };
-  const SHARE = 'button[aria-label="Share"],[data-cy="sidebar-share-icon"],[data-cy="analysis-secondary-controls-menu-open-share"],[data-cy="share-button"],button.share-button-component,#shareMenuButton';
-  const TEXT = 'textarea.share-menu-tab-pgn-textarea,.share-menu-tab-pgn-textarea textarea,textarea[name="pgn"]', TAB = '#tab-pgn,[data-tab="pgn"]';
+  // Best first. The icon and the data-cy names are the same in every language; the label "Share" is only there in English.
+  const SHARE = ['[data-cy="sidebar-share-icon"]', '[data-cy="analysis-secondary-controls-menu-open-share"]', '[data-cy="share-button"]', 'button.share-button-component', '#shareMenuButton', 'button[aria-label="Share"]', 'button:has([data-glyph="graph-nodes-share"])'];
+  const seen = e => e.checkVisibility(), shareButton = ok => SHARE.map(s => find(s, ok)).find(Boolean);
+  const TEXT = 'textarea.share-menu-tab-pgn-textarea,.share-menu-tab-pgn-textarea textarea,textarea[name="pgn"],textarea[aria-label="PGN"]', TAB = '#tab-pgn,[data-cy="pgn-tab-button"],[data-tab="pgn"]';
   const box = () => find(TEXT), wasOpen = !!box();
   if (!wasOpen) {
-    let share = find(SHARE);
-    if (!share) { find('.game-controls-secondary-more > button,.game-controls-secondary-button > button')?.click(); share = await until(() => find(SHARE), 1500); }
+    // The page may still be drawing its buttons, or keep Share in its "more" menu. One that is there but hidden comes last.
+    let share = await until(() => shareButton(seen), 2000);
+    if (!share) { find('.game-controls-secondary-more > button,.game-controls-secondary-button > button')?.click(); share = await until(() => shareButton(seen), 1500) || shareButton(); }
     if (!share) return { missing: 'Share button' };
     share.click();
     const tab = await until(() => box() || find(TAB) || find('dialog button,[role="dialog"] button,[role="tab"],[class*="share-menu"] button', e => e.textContent.trim() === 'PGN'));
