@@ -10,9 +10,10 @@ import { repaint } from './lib/paint.js';
 import { THEMES } from './lib/themes.js';
 import { clockText } from './lib/times.js';
 import * as store from './store.js';
-import { el, svg, btn, man, board, path, gliding, stage, ring, icon, sign } from './draw.js';
+import { el, svg, btn, man, board, path, gliding, stage, ring, icon, sign, calm } from './draw.js';
 import { opening } from './opening.js';
 import { change, unfold } from './morph.js';
+import * as flow from './flow.js';
 
 const app = document.getElementById('app'), BEST = 'var(--better-move)', LAST = 'var(--last)', DARK = 'var(--reply)';
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }, WORD = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen' };
@@ -23,11 +24,16 @@ let turn = 0; // goes up whenever the screen changes, so slower work for an olde
 
 // ---------- Moving between screens. The phone's own Back works too. ----------
 const SCREENS = { home, games: list, paste, results, review, settings };
-function show(name, cls, ...kids) { turn++; clearInterval(player); const moved = change(app, app.lastElementChild, el('div', { className: `view ${name} ${cls}` }, ...kids)); document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue(cls === 'paper' && !/games|results/.test(name) ? '--paper' : '--field').trim(); return moved; }
+function show(name, cls, ...kids) {
+  turn++; clearInterval(player); shut(); const old = app.lastElementChild, now = el('div', { className: `view ${name} ${cls}` }, ...kids), pair = old && (now.matches('.games') ? old.matches('.home') : now.matches('.home') && old.matches('.games'));
+  let moved = false; if (pair) { flow.leave(); moved = change(app, old, now); } else { change.stop(); flow.pass(app, old, now); } tint(now); return moved;
+}
+const tint = v => { document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue(v.matches('.dark') || v.querySelector('.band') ? '--field' : '--paper').trim(); };
 function open(name, arg, replace) { history[replace ? 'replaceState' : 'pushState']({ name, arg, depth: (history.state?.depth || 0) + !replace }, ''); SCREENS[name](arg); }
 // Goes to a screen behind this one: back if it is the one before, otherwise straight there.
 function back(name) { if (history.state?.depth) history.back(); else open(name, null, true); }
-addEventListener('popstate', e => { const { name, arg } = e.state || { name: 'home' }; if (/results|review/.test(name) && !R) return open('home', null, true); (SCREENS[name] || home)(arg); });
+addEventListener('popstate', e => { const { name, arg } = e.state || { name: 'home' }; if (sheet && sheet.over === e.state?.depth && name !== 'settings') return shut(); // the screen is still there, under Settings
+  if (/results|review/.test(name) && !R) return open('home', null, true); (SCREENS[name] || home)(arg); });
 const top = (text, to, cog = true) => el('div', { className: 'top' }, btn([icon('arrow-left'), text], () => back(to), 'plain'), cog ? gear() : null);
 const gear = () => btn(icon('gear-six', { class: 'icon big' }), () => open('settings'), 'plain cog', 'Settings');
 const logo = () => el('span', { className: 'logo' }, man('wn'));
@@ -54,7 +60,7 @@ function home(trouble) {
     el('div', { className: 'pair' }, btn('All my games', () => open('games'), 'shade'), btn([clip(), 'Paste'], () => open('paste'), 'shade', 'Paste a game')));
   fetchGames().then(all => {
     if (turn !== now) return; const g = all[0]; if (!g) return slot.replaceChildren(el('p', { className: 'quiet', style: 'height:108px;display:grid;place-items:center', textContent: 'No finished games yet.' }));
-    const [word] = outcome(g), b = btn([thumb(g), el('span', { className: 'who' }, el('em', { className: outcome(g)[1], textContent: `Latest game: ${word.toLowerCase()}` }), el('b', { textContent: foe(g) }), el('small', { textContent: [pace(g), when(g.at)].filter(Boolean).join('  ·  ') })), el('span', { className: 'act', textContent: 'Review' })], () => look(g), 'latest'); slot.replaceChildren(b);
+    const [word] = outcome(g), b = btn([thumb(g), el('span', { className: 'who' }, el('em', { className: outcome(g)[1], textContent: `Latest game: ${word.toLowerCase()}` }), el('b', { textContent: foe(g) }), el('small', { textContent: [pace(g), when(g.at)].filter(Boolean).join('  ·  ') })), el('span', { className: 'act', textContent: 'Review' })], () => look(g), 'latest'); b.dataset.key = g.key; slot.replaceChildren(b);
   }, e => { if (turn === now) slot.replaceChildren(btn([el('span', { className: 'who' }, el('b', { textContent: e.paused ? 'Daily game running' : 'Could not get your games' }), el('small', { textContent: e.message })), el('span', { className: 'act', textContent: 'Try again' })], () => home(), 'latest')); });
 }
 
@@ -80,6 +86,7 @@ function fetchGames() {
   })().finally(() => { fetching = null; });
   fetching = { user, done }; return done;
 }
+let scrolled = 0; // how far down your games you were
 function list() {
   const user = store.get('user'); if (!user) return open('home', null, true);
   const box = el('div', { className: 'list' }, [1, 2, 3, 4].map(() => el('div', { className: 'ghost' }))), now = turn + 1; let waited = false; // whether the list had to be fetched first
@@ -89,7 +96,7 @@ function list() {
   setTimeout(() => { waited = !box.querySelector('.game'); }, 60);
   fetchGames().then(all => {
     if (turn !== now) return; if (!all.length) return box.replaceChildren(el('div', { className: 'middle' }, el('p', { className: 'quiet', textContent: 'No finished games yet.' })));
-    box.replaceChildren(...all.map(g => { const [word, cls] = outcome(g), had = store.get('done:' + g.key); return btn([thumb(g), el('span', { className: 'who' }, el('em', { className: cls, textContent: word }), el('b', { textContent: foe(g) }), el('small', { textContent: [pace(g), when(g.at)].filter(Boolean).join('  ·  ') })), had ? el('span', { className: 'done', title: 'Your accuracy' }, icon('check-fat'), String(had.score)) : null, icon('caret-right')], () => look(g), 'game'); })); if (moved || waited) unfold(box, moved && !waited ? 230 : 0);
+    box.replaceChildren(...all.map(g => { const [word, cls] = outcome(g), had = store.get('done:' + g.key); const b = btn([thumb(g), el('span', { className: 'who' }, el('em', { className: cls, textContent: word }), el('b', { textContent: foe(g) }), el('small', { textContent: [pace(g), when(g.at)].filter(Boolean).join('  ·  ') })), had ? el('span', { className: 'done', title: 'Your accuracy' }, icon('check-fat'), String(had.score)) : null, icon('caret-right')], () => look(g), 'game'); b.dataset.key = g.key; return b; })); if (moved || waited) scrolled = 0; else box.scrollTop = scrolled; box.onscroll = () => { scrolled = box.scrollTop; }; if (moved || waited) unfold(box, moved && !waited ? 230 : 0);
   }, e => { if (turn === now) box.replaceChildren(el('div', { className: 'middle' }, el('h1', { textContent: e.paused ? 'You have a Daily game running' : 'That did not work' }), el('p', { className: 'quiet', textContent: e.message }), btn('Try again', list, 'go'))); });
 }
 
@@ -134,19 +141,22 @@ let last = Promise.resolve(); // one analysis at a time: a new one waits until t
 function look(g) {
   let game; try { game = C.loadGame(g.pgn); } catch (e) { return problem('That did not work', /^This is a|^There are no/.test(e.message) ? e.message : 'This game could not be read.', btn('Back', () => back('games'), 'go')); }
   if (!G.hasEnded(game.tags)) return problem('This game is not over', 'Come back when it has finished.');
+  const full = game.moves.map((m, i) => new Chess(game.fens[i]).move(m.san)); flow.load(g.key, full, game.fens[0], g.me === 'b');
   const key = 'look:' + C.gameId(game), had = store.get(key); if (had) { ready(g, game, had.positions); return open('results'); }
   const from = history.state; history.pushState({ name: from?.name || 'home', arg: null, depth: (from?.depth || 0) + 1 }, ''); // Back stops the analysis
   const n = game.fens.length, seen = Array(n).fill(null), fill = el('i'), count = el('span', { textContent: '' }), title = el('h1', { className: 'serif', textContent: 'Getting ready' }), W = 358, H = 84, pic = svg('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
   show('working', 'dark', el('div', { className: 'top' }, btn([icon('arrow-left'), 'Stop'], () => history.back(), 'plain')), art(), el('div', { className: 'live push' }, pic), el('div', { className: 'count', role: 'status' }, title, count), el('div', { className: 'bar' }, fill));
   const now = turn, stopped = () => turn !== now, share = s => g.me === 'w' ? C.whiteChance(s) : 1 - C.whiteChance(s);
   // The graph draws itself from the first move to the last, which is the order the engine works in here.
-  const draw = () => { const b = seen.findLastIndex(Boolean); if (b < 0) return; const x = i => (i / (n - 1) * W).toFixed(1), pts = seen.slice(0, b + 1).map((s, i) => `${x(i)} ${(6 + (1 - share(s ?? seen[b])) * (H - 12)).toFixed(1)}`).join('L'); pic.replaceChildren(svg('path', { d: `M0 ${H}L${pts}L${x(b)} ${H}Z`, fill: 'var(--graph-you)' }), svg('path', { d: `M0 ${H / 2}H${W}`, stroke: 'var(--graph-line)', opacity: .6 }), svg('path', { d: `M${pts}`, fill: 'none', stroke: 'var(--slider)', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke' })); };
+  const y = i => 6 + (1 - share(seen[i] ?? seen.findLast(Boolean))) * (H - 12), x = i => (i / (n - 1) * W).toFixed(1);
+  const draw = p => { if (!seen[0]) return; const k = Math.floor(p), pts = Array.from({ length: k + 1 }, (_, i) => `${x(i)} ${y(i).toFixed(1)}`); if (p > k) pts.push(`${x(p)} ${(y(k) + (y(k + 1) - y(k)) * (p - k)).toFixed(1)}`); const d = pts.join('L'); pic.replaceChildren(svg('path', { d: `M0 ${H}L${d}L${x(p)} ${H}Z`, fill: 'var(--graph-you)' }), svg('path', { d: `M0 ${H / 2}H${W}`, stroke: 'var(--graph-line)', opacity: .6 }), svg('path', { d: `M${d}`, fill: 'none', stroke: 'var(--slider)', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke' })); };
+  const reached = flow.analysing(draw);
   last = last.then(async () => {
     if (stopped()) return; let lock = null; const stay = async () => { try { if (!document.hidden && !stopped()) lock = await navigator.wakeLock?.request('screen'); } catch {} }; stay(); document.addEventListener('visibilitychange', stay); // keeps the screen on
     try {
       const e = await getEngine(), at = new Map(game.fens.map((f, i) => [f, i])); if (stopped()) return; title.textContent = 'Analysing';
-      const watched = { search: async (fen, ...rest) => { const r = await e.search(fen, ...rest); if (r[0]) { seen[at.get(fen)] = r[0]; draw(); } return r; } };
-      const positions = await analyse(game, watched, C.DEPTHS.standard, (i, all, again) => { if (again) { title.textContent = 'Double-checking'; fill.style.width = 90 + i / all * 10 + '%'; count.textContent = ''; } else { fill.style.width = i / all * 90 + '%'; count.textContent = `${i} of ${all}`; } }, stopped);
+      const watched = { search: async (fen, ...rest) => { const r = await e.search(fen, ...rest); if (r[0]) { seen[at.get(fen)] = r[0]; } return r; } };
+      const positions = await analyse(game, watched, C.DEPTHS.standard, (i, all, again) => { if (again) { title.textContent = 'Double-checking'; fill.style.width = 90 + i / all * 10 + '%'; count.textContent = ''; } else { reached(i - 1); fill.style.width = i / all * 90 + '%'; count.textContent = `${i} of ${all}`; } }, stopped);
       if (!positions || stopped()) return; store.keep('look:', key.slice(5), { positions, at: Date.now() }, 40); ready(g, game, positions); open('results', null, true);
     } catch (e) { if (!stopped()) { problem('That did not work', e.message, btn('Try again', () => { history.back(); setTimeout(() => look(g), 60); }, 'go')); } }
     finally { document.removeEventListener('visibilitychange', stay); lock?.release().catch(() => {}); }
@@ -161,14 +171,16 @@ function ready(g, game, positions) {
 // ---------- Results ----------
 const MAIN = ['brilliant', 'great', 'best', 'good', 'inaccuracy', 'mistake', 'blunder'];
 function results() {
+  const fresh = !app.lastElementChild?.matches('.review'); // the scores count up once, not each time you come back to them
   const them = flip() ? 'w' : 'b', count = (k, c) => R.kinds.filter((x, i) => x === k && R.game.moves[i].color === c).length, most = Math.max(1, ...Object.keys(KINDS).flatMap(k => [count(k, 'w'), count(k, 'b')])), [word] = outcome(R.g);
   const speed = c => { const all = R.game.spent.filter((t, i) => t !== null && R.game.moves[i].color === c); if (!all.length) return ''; const t = all.reduce((a, b) => a + b, 0) / all.length; return t < 60 ? `${t < 1 ? t.toFixed(1) : Math.round(t)}s/move` : `${t < 3600 ? clockText(t) : Math.round(t / 3600) + 'h'}/move`; };
   const line = k => { const a = count(k, R.me), b = count(k, them), bar = v => el('u', { style: `width:${v / most * 100}%;background:${KINDS[k].color}` }), n = el('div', { className: 'kind', role: 'img', 'aria-label': `${KINDS[k].name}: you ${a}, opponent ${b}` }, el('b', { textContent: a }), el('span', { className: 'l' }, bar(a)), sign(k), el('small', { textContent: KINDS[k].name }), el('span', {}, bar(b)), el('b', { textContent: b })); n.hidden = !MAIN.includes(k); return n; };
-  const rows = Object.keys(KINDS).map(line), more = btn(icon('caret-down'), () => { const on = kinds.classList.toggle('open'); rows.forEach((n, i) => { n.hidden = !on && !MAIN.includes(Object.keys(KINDS)[i]); }); more.setAttribute('aria-expanded', on); }, 'more', 'Show all labels'), kinds = el('div', { className: 'kinds' }, rows, more); more.setAttribute('aria-expanded', 'false');
+  const rows = Object.keys(KINDS).map((k, i) => { const n = line(k); n.style.setProperty('--i', i); return n; }), more = btn(icon('caret-down'), () => { const on = kinds.classList.toggle('open'); rows.forEach((n, i) => { n.hidden = !on && !MAIN.includes(Object.keys(KINDS)[i]); }); more.setAttribute('aria-expanded', on); }, 'more', 'Show all labels'), kinds = el('div', { className: 'kinds' }, rows, more); more.setAttribute('aria-expanded', 'false');
   show('results', 'paper', el('div', { className: 'band' }, el('div', { className: 'top' }, btn([icon('arrow-left'), 'Back'], () => back('games'), 'plain'), el('h1', { className: 'serif', textContent: word === 'Draw' ? 'A draw' : `You ${word.toLowerCase()}` }), gear()),
-    el('div', { className: 'rings' }, ring(R.precision[R.me], 'You', 'var(--on-field)', speed(R.me)), ring(R.precision[them], foe(R.g), 'var(--foe)', speed(them)))), kinds, graph(null, p => open('review', p)),
-    el('div', { className: R.errors.length ? 'pair' : 'stack' }, btn('From the start', () => open('review', 1), 'go'), R.errors.length ? btn('My mistakes', () => open('review', R.errors[0] + 1)) : null));
+    el('div', { className: 'rings' }, ring(R.precision[R.me], 'You', 'var(--on-field)', speed(R.me)), calm.matches ? null : el('div', { className: 'mid' }), ring(R.precision[them], foe(R.g), 'var(--foe)', speed(them)))), kinds, graph(null, p => open('review', p)),
+    el('div', { className: R.errors.length ? 'pair' : 'stack' }, btn('From the start', () => open('review', 1), 'go'), R.errors.length ? btn('My mistakes', () => open('review', R.errors[0] + 1)) : null)); if (fresh && !calm.matches) { const v = app.lastElementChild; v.classList.add('fresh'); countUp(v); }
 }
+function countUp(v) { const all = [...v.querySelectorAll('.rings text')].filter(t => +t.textContent).map(t => [t, +t.textContent]), t0 = performance.now(), step = now => { const t = Math.max(0, Math.min(1, (now - t0 - 350) / 1050)); all.forEach(([n, to]) => { n.textContent = Math.round(to * (1 - (1 - t) ** 4)); }); if (t < 1) requestAnimationFrame(step); }; step(t0); }
 // The graph is also a slider: press or drag anywhere on it to move through the game.
 function graph(start, onMove) {
   const n = R.positions.length - 1, box = el('div', { className: 'graph', role: 'slider', tabIndex: 0, 'aria-label': 'Move', 'aria-valuemin': 0, 'aria-valuemax': n }); let W = 0, H = 0, bar, now = start; const IN = 8, X = i => IN + i / n * (W - 2 * IN), Y = i => IN + (1 - mine(R.positions[i][0])) * (H - 2 * IN);
@@ -210,7 +222,7 @@ function strips(p) {
 const said = (title, right, text, link) => { view.head.replaceChildren(el('h1', { textContent: title }), ...(right ? [right] : [])); view.note.replaceChildren(el('span', { textContent: text }), ...(link ? [link] : [])); };
 const act = (...list) => view.acts.replaceChildren(...list);
 function go(p, still) {
-  clearInterval(player); const n = R.game.moves.length; p = Math.max(0, Math.min(n, p)); const from = view.mode === 'move' ? view.p : null; if (from === p) return;
+  clearInterval(player); const n = R.game.moves.length; p = Math.max(0, Math.min(n, p)); flow.now3d.ply = p; const from = view.mode === 'move' ? view.p : null; if (from === p) return;
   Object.assign(view, { p, mode: 'move', step: d => go(view.p + d) }); view.prev.disabled = !p; view.next.disabled = p === n; view.g.set(p); view.moves.set(p); strips(p);
   history.replaceState({ ...history.state, arg: p }, '');
   const undo = !still && from === p + 1 ? R.full[p] : null;
@@ -264,16 +276,28 @@ function moveList(onMove) {
   R.full.forEach((m, i) => { if (m.color === 'w' || !row) { row = el('div', { className: 'turn' }, el('small', { textContent: m.before.split(' ')[5] }), m.color === 'b' ? el('span') : null); box.append(row); } const k = R.kinds[i], c = btn([man(m.color + m.piece), m.san.startsWith('O-O') ? 'Castle' : `${m.captured ? 'takes ' : ''}${m.to}`, spent(i) ? el('time', { textContent: spent(i) }) : null, MATTERED.has(k) ? sign(k) : null].filter(Boolean), () => onMove(i + 1), '', `${say(m)}. ${KINDS[k].name}`); row.append(c); cells.push(c); });
   box.set = p => { cells.forEach((c, i) => i === p - 1 ? c.setAttribute('aria-current', 'true') : c.removeAttribute('aria-current')); const at = cells[p - 1]?.closest('.turn'); if (!at) { box.scrollTop = 0; return; } const see = () => { if (at.offsetTop < box.scrollTop + 10 || at.offsetTop + 44 > box.scrollTop + box.clientHeight - 10) box.scrollTop = at.offsetTop - (box.clientHeight - 44) / 2; }; box.clientHeight ? see() : requestAnimationFrame(see); }; return box;
 }
-addEventListener('keydown', e => { if (!view?.big.isConnected || e.target.closest?.('input,textarea')) return; const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); view.step(d); } });
+addEventListener('keydown', e => { if (sheet || !view?.big.isConnected || e.target.closest?.('input,textarea')) return; const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); view.step(d); } });
 
-// ---------- Settings ----------
-const wear = id => { document.documentElement.dataset.theme = THEMES.some(t => t.id === id) ? id : 'green'; repaint(); };
-function settings() {
-  const user = store.get('user'), themes = el('div', { className: 'themes', role: 'radiogroup' }, THEMES.map(t => { const b = el('button', { type: 'button', role: 'radio', onclick: () => { store.set('theme', t.id); wear(t.id); mark(); } }, el('i', {}, [1, 2, 3, 4, 5, 6].map(() => el('u'))), el('span', { textContent: t.name })); b.dataset.theme = t.id; return b; })), mark = () => [...themes.children].forEach(b => b.setAttribute('aria-checked', b.dataset.theme === document.documentElement.dataset.theme)); themes.setAttribute('aria-label', 'Theme'); mark();
-  show('settings', 'paper', top('Back', 'home', false), el('h1', { textContent: 'Settings' }), el('div', { className: 'me' }, el('b', { textContent: user || 'No username yet' }), btn(user ? 'Change' : 'Set', () => open('home', { change: true }), 'plain')), el('h2', { textContent: 'Theme' }), themes,
-    el('div', { className: 'links' }, [['bug', 'Report a bug or suggest something', 'https://github.com/Aboudi1911/retrospect/issues/new'], ['github', 'Made by Aboudi on GitHub', 'https://github.com/Aboudi1911']].map(([i, text, href]) => el('a', { href, target: '_blank', rel: 'noopener noreferrer' }, icon(i), text))),
-    el('p', { className: 'credit push' }, 'Compatible with Chess.com. Not affiliated or endorsed. Free, runs on your phone. ', el('a', { href: 'licences.txt', textContent: 'Licences', style: 'color:inherit' })));
+// ---------- Settings: a sheet over the screen you are on, which stays as it was ----------
+const wear = id => { document.documentElement.dataset.theme = THEMES.some(t => t.id === id) ? id : 'green'; repaint(); document.querySelectorAll('img.art').forEach(i => { i.src = `art/${document.documentElement.dataset.theme}.webp`; }); };
+let sheet = null;
+// New colours spread out from your finger.
+async function spread(id, e) {
+  store.set('theme', id); const root = document.documentElement, pic = new Image(), b = e.currentTarget.getBoundingClientRect(); pic.src = `art/${id}.webp`; await pic.decode().catch(() => {}); root.style.setProperty('--x', (e.clientX || b.left + b.width / 2) + 'px'); root.style.setProperty('--y', (e.clientY || b.top + b.height / 2) + 'px');
+  const swap = async () => { wear(id); sheet?.mark(); if (app.lastElementChild) tint(app.lastElementChild); await flow.recolour(); }; document.startViewTransition && !calm.matches ? document.startViewTransition(swap) : swap();
 }
+function shut() { if (!sheet) return; const { box, dim, back } = sheet; sheet = null; app.inert = false; box.classList.remove('on'); dim.classList.remove('on'); box.style.translate = ''; back?.isConnected && back.focus({ preventScroll: true }); setTimeout(() => { box.remove(); dim.remove(); }, calm.matches ? 0 : 420); }
+function settings() {
+  if (sheet) return; const user = store.get('user'), away = () => history.back(), themes = el('div', { className: 'themes', role: 'radiogroup' }, THEMES.map(t => { const b = el('button', { type: 'button', role: 'radio', onclick: e => spread(t.id, e) }, el('i', {}, [1, 2, 3, 4, 5, 6].map(() => el('u'))), el('span', { textContent: t.name })); b.dataset.theme = t.id; return b; })), mark = () => [...themes.children].forEach(b => b.setAttribute('aria-checked', b.dataset.theme === document.documentElement.dataset.theme)); themes.setAttribute('aria-label', 'Theme'); mark();
+  const grip = el('div', { className: 'grip' }, el('h1', { textContent: 'Settings' }), btn('Done', away, 'plain')), dim = el('div', { className: 'dim', onclick: away });
+  const box = el('div', { className: 'settings', role: 'dialog', tabIndex: -1 }, grip, el('div', { className: 'me' }, el('b', { textContent: user || 'No username yet' }), btn(user ? 'Change' : 'Set', () => open('home', { change: true }), 'plain')), el('h2', { textContent: 'Theme' }), themes,
+    el('div', { className: 'links' }, [['bug', 'Report a bug or suggest something', 'https://github.com/Aboudi1911/retrospect/issues/new'], ['github', 'Made by Aboudi on GitHub', 'https://github.com/Aboudi1911']].map(([i, text, href]) => el('a', { href, target: '_blank', rel: 'noopener noreferrer' }, icon(i), text))),
+    el('p', { className: 'credit' }, 'Compatible with Chess.com. Not affiliated or endorsed. Free, runs on your phone. ', el('a', { href: 'licences.txt', textContent: 'Licences', style: 'color:inherit' })));
+  box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Settings'); sheet = { box, dim, mark, back: document.activeElement, over: (history.state?.depth || 1) - 1 }; document.body.append(dim, box); app.inert = true; box.offsetWidth; box.classList.add('on'); dim.classList.add('on'); box.focus({ preventScroll: true });
+  let y = null, t0 = 0; const end = e => { if (y === null) return; const d = e.clientY - y, fast = d / Math.max(1, e.timeStamp - t0) > .5; y = null; box.style.transition = ''; if (e.type === 'pointerup' && (d > 90 || d > 20 && fast)) away(); else box.style.translate = ''; }; // drag it down to close it
+  grip.onpointerdown = e => { if (e.target.closest('button')) return; y = e.clientY; t0 = e.timeStamp; grip.setPointerCapture(e.pointerId); box.style.transition = 'none'; }; grip.onpointermove = e => { if (y !== null) box.style.translate = `0 ${Math.max(0, e.clientY - y)}px`; }; grip.onpointerup = grip.onpointercancel = end;
+}
+addEventListener('keydown', e => { if (e.key === 'Escape' && sheet) history.back(); });
 
 wear(store.get('theme'));
-fetch('pieces.svg').then(r => r.text()).then(t => { document.getElementById('sprite').append(document.importNode(new DOMParser().parseFromString(t, 'image/svg+xml').documentElement, true)); history.replaceState({ name: 'home', depth: 0 }, ''); home(); opening(app.firstElementChild, t); });
+fetch('pieces.svg').then(r => r.text()).then(t => { document.getElementById('sprite').append(document.importNode(new DOMParser().parseFromString(t, 'image/svg+xml').documentElement, true)); history.replaceState({ name: 'home', depth: 0 }, ''); home(); opening(app.firstElementChild, t).finally(() => setTimeout(() => flow.prepare(t), calm.matches ? 0 : 2900)); });

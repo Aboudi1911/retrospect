@@ -25,6 +25,7 @@ export function change(app, old, now) {
   plays[0].finished.then(() => { if (running !== me) return; stop(); old.remove(); if (to) games.querySelectorAll('.cog,.band>.plain').forEach(n => n.animate([{ opacity: 0 }, { opacity: 1 }], 200)); }, () => {});
   if (!to) fold(games.querySelector('.list')); return true;
 }
+change.stop = () => running?.stop();
 const shown = list => { const a = list.getBoundingClientRect(); return [...list.querySelectorAll('.game')].filter(n => { const b = n.getBoundingClientRect(); return b.bottom > a.top && b.top < a.bottom + 60; }); };
 const tucked = (list, n, i) => ({ transform: `translateY(${list.getBoundingClientRect().top + 14 + i * 7 - n.getBoundingClientRect().top}px)` });
 export function unfold(list, wait) {

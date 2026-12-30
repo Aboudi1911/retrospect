@@ -54,8 +54,8 @@ export function stage(flip) {
 }
 export function ring(n, name, color, under) {
   const L = 2 * Math.PI * 50, t = svg('text', { x: 60, y: 71, 'text-anchor': 'middle', 'font-size': 32, 'font-weight': 700, fill: 'var(--on-field)' }); t.textContent = n === null ? '–' : Math.round(n);
-  const pic = crisp(svg('svg', { viewBox: '0 0 120 120', role: 'img', 'aria-label': n === null ? `${name}: accuracy not known` : `${name}: accuracy ${Math.round(n)} out of 100` },
-    svg('circle', { cx: 60, cy: 60, r: 50, fill: 'none', stroke: 'var(--trough)', 'stroke-width': 13 }), svg('circle', { cx: 60, cy: 60, r: 50, fill: 'none', stroke: color, 'stroke-width': 13, 'stroke-dasharray': `${L * (n ?? 0) / 100} ${L}`, transform: 'rotate(-90 60 60)' }), t));
+  const pic = svg('svg', { viewBox: '0 0 120 120', role: 'img', 'aria-label': n === null ? `${name}: accuracy not known` : `${name}: accuracy ${Math.round(n)} out of 100` },
+    svg('circle', { cx: 60, cy: 60, r: 50, fill: 'none', stroke: 'var(--trough)', 'stroke-width': 13 }), svg('circle', { cx: 60, cy: 60, r: 50, fill: 'none', stroke: color, 'stroke-width': 13, 'stroke-dasharray': `${L * (n ?? 0) / 100} ${L}`, transform: 'rotate(-90 60 60)', class: 'arc', style: `--to:${L * (n ?? 0) / 100}` }), t);
   return el('div', {}, pic, el('b', { textContent: name }), under ? el('small', { textContent: under }) : null);
 }
 export { icon, sign };
