@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="green">
+<head>
+<meta charset="utf-8">
+<title>Retrospect</title>
+<meta property="og:title" content="Retrospect"><meta property="og:description" content="See what went wrong in your chess games."><meta property="og:image" content="https://aboudirazzouk.dev/retrospect/icons/512.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Shows what went wrong in your finished chess games, in pictures.">
+<meta name="theme-color" content="#1e3f20">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Retrospect">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!-- Only this site's own files run, and the only place it talks to is Chess.com's public game list. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.chess.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="icons/48.png">
+<link rel="apple-touch-icon" href="icons/touch.png">
+<link rel="manifest" href="app.webmanifest">
+<link rel="preload" href="fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="themes.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="app"></main>
+<div id="sprite" hidden></div>
+<noscript>Retrospect needs JavaScript.</noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>

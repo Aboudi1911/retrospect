@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Aboudi Razzouk</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Aboudi Razzouk, developer. This site is under construction.">
+<meta property="og:title" content="Aboudi Razzouk"><meta property="og:description" content="Developer. This site is under construction.">
+<meta name="theme-color" content="#f6f5f1">
+<link rel="icon" href="icon.svg">
+<style>
+@font-face{font-family:Bricolage;src:url(font.woff2) format("woff2");font-weight:200 800;font-display:swap}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;min-height:100dvh;background:#f6f5f1;color:#1b1d22;font:17px/1.4 Bricolage,system-ui,sans-serif;display:flex;flex-direction:column;justify-content:space-between;gap:36px;padding:max(28px,env(safe-area-inset-top)) clamp(20px,6vw,72px) max(24px,env(safe-area-inset-bottom));max-width:1180px;margin:0 auto}
+h1{font-weight:800;letter-spacing:-.045em;line-height:.9;font-size:clamp(68px,21.5vw,190px)}
+h1 span{display:block}
+/* The surname is still a dashed outline: not built yet. */
+svg{display:block;width:100%;height:1.02em;overflow:visible}svg text{font:800 1em Bricolage,system-ui,sans-serif;letter-spacing:-.045em;fill:none;stroke:#1b1d22;stroke-width:.014em;stroke-dasharray:.055em .04em;stroke-linecap:round}
+.note{margin-top:22px;font-size:clamp(18px,2.2vw,22px);color:#565a63}
+.note b{display:block;font-weight:650;color:#1b1d22}
+.work{position:relative;display:block;overflow:hidden;border-radius:24px;background:radial-gradient(110% 120% at 80% 60%,#4d7a50,#2b5230 55%,#1e3f20);color:#f4f2ec;text-decoration:none;min-height:clamp(250px,40vw,330px);padding:24px;transition:scale .2s cubic-bezier(.22,1,.36,1)}
+.work:active{scale:.985}.work:focus-visible,a:focus-visible{outline:3px solid #1b1d22;outline-offset:4px}
+.work b{display:block;font-size:clamp(28px,4vw,40px);font-weight:750;letter-spacing:-.03em;line-height:1.05}.work p{margin-top:6px;max-width:11em;color:#dde3d6}
+.work i{position:absolute;z-index:1;left:24px;bottom:24px;font-style:normal;font-weight:650;background:#f4f2ec;color:#1e3f20;border-radius:12px;padding:12px 18px}
+.work img{position:absolute;right:-90px;bottom:-60px;width:clamp(330px,46vw,520px);height:auto}
+footer a{color:inherit;font-weight:600;text-underline-offset:4px;display:inline-block;padding:10px 0}
+@media(max-width:560px){.work img{right:-130px;bottom:-34px}}
+@media(prefers-reduced-motion:reduce){.work{transition:none}}
+</style>
+</head>
+<body>
+<header><h1 aria-label="Aboudi Razzouk"><span aria-hidden="true">Aboudi</span><svg aria-hidden="true"><text y=".8em">Razzouk</text></svg></h1>
+<p class="note"><b>Developer</b>This site is under construction.</p></header>
+<a class="work" href="retrospect/"><b>Retrospect</b><p>See what went wrong in your chess games.</p><i>Open</i><img src="board.webp" alt="" width="1200" height="816"></a>
+<footer><a href="https://github.com/Aboudi1911">GitHub</a></footer>
+</body>
+</html>
