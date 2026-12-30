@@ -41,6 +41,7 @@
   --on-dark: #42525d;      /* and on dark ones */
   --frame: transparent;    /* border around the big board */
   --frame-size: 0px;
+  --board-round: 5px;       /* how round its corners are */
   --last: #00a59b;         /* the squares of the last move */
   --reply: #1b2a33;        /* the opponent's answer */
   --hint: #8cc4f5;         /* squares you can move to */
@@ -82,7 +83,7 @@
   --field: #1e3f20; --on-field: #f4f2ec; --logo: #f4f2ec; --accent: #446849; --on-accent: #fff;
   --paper: #f4f2ec; --card: #fbfaf6; --ink: #17281a; --soft: #5f6a5e; --line: #d3d6c6; --zone: #dce6d6; --stripe: #eff1e9; --current: #c5d8bd;
   --alert: #d29a5b; --focus: #446849; --off: #8a9688; --won: #446849; --lost: #b3262c;
-  --board-light: #f2efe9; --board-dark: #799f72; --on-light: #446849; --on-dark: #17281a; --frame: #d29a5b; --frame-size: 7px;
+  --board-light: #f2efe9; --board-dark: #799f72; --on-light: #446849; --on-dark: #17281a; --board-round: 14px; /* no border round the board */
   --last: #14401f; --reply: #17281a; --hint: #a9c79f;
   --foe: #d29a5b; --ring: #e2e4d9; --eval-you: #dce6d6; --eval-foe: #1e3f20; --eval-foe-ink: #f4f2ec;
   --graph-foe: #1e3f20; --graph-you: #3d5e3c; --graph-edge: #a9c79f; --graph-line: #a9c79f; --graph-best: #4aa5f8; --slider: #f4f2ec;
