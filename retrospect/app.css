@@ -5,7 +5,7 @@
   --st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom)}
 html{background:var(--field);text-size-adjust:100%;-webkit-text-size-adjust:100%}
 body{margin:0;color:var(--ink);font:16px/1.35 var(--font);overscroll-behavior:none}
-#app{height:100vh;height:100dvh}
+#app{position:relative;height:100vh;height:100dvh}
 /* A phone's worth of screen, in the middle of anything larger. */
 .view{position:relative;height:100%;max-width:480px;margin:0 auto;overflow:hidden;display:flex;flex-direction:column;background:var(--paper);padding:var(--st) 16px calc(12px + var(--sb))}
 .view.dark{background:var(--scene);color:var(--on-field)}
@@ -38,12 +38,14 @@ input[type=text]{height:50px;border:1.5px solid var(--rim);border-radius:11px;ba
 .opening>*:not(.art,.scene){opacity:0;translate:0 14px;pointer-events:none}.opening.in>*:not(.art,.scene){opacity:1;translate:0;pointer-events:auto;transition:opacity .95s ease-out,translate 1.15s var(--ease)}.opening.in>.scene{pointer-events:none}
 .opening.in>.scene~*:nth-child(4){transition-delay:.16s}.opening.in>.scene~*:nth-child(5){transition-delay:.32s}.opening.in>.scene~*:nth-child(6){transition-delay:.48s}
 
+.games{isolation:isolate}.moving{position:absolute;inset:0;z-index:2;will-change:height}.moving .brand h1,.moving .me b{width:max-content;overflow:visible}
+
 /* ---------- Games ---------- */
 .band{position:relative;flex:none;margin:calc(-1*var(--st)) -16px 0;padding:calc(6px + var(--st)) 16px 0;overflow:hidden;border-radius:0 0 22px 22px;background:var(--scene);color:var(--on-field)}
 .games .band{height:calc(156px + var(--st))}.games .band .art{width:290px;left:max(196px,50%);top:calc(44px + var(--st))}.games h1{position:relative;font-size:23px;margin-top:10px;max-width:calc(100% - 180px);max-height:28px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.name{display:flex;align-items:center;gap:9px;font-size:20px}.name .logo{width:30px;height:30px}
+.top .name{justify-content:flex-start;gap:9px;font-size:20px;font-weight:700}.name .logo{width:30px;height:30px}
 .list{flex:1;overflow-y:auto;margin:0 -16px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-.game{flex:none;width:100%;min-height:94px;padding:8px;gap:12px;border-radius:14px;text-align:left;font-weight:400}.game .board{width:76px}.board{display:block;flex:none;width:100%;aspect-ratio:1;border-radius:6px}
+.game{position:relative;flex:none;width:100%;min-height:94px;padding:8px;gap:12px;border-radius:14px;text-align:left;font-weight:400}.game .board{width:76px}.board{display:block;flex:none;width:100%;aspect-ratio:1;border-radius:6px}
 .who{flex:1}.who>*{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who em{font-style:normal;font-size:13px;font-weight:700;color:var(--soft)}.who em.won{color:var(--won)}.who em.lost{color:var(--lost)}.who b{font-size:17px;font-weight:650}.who small{font-size:13px;color:var(--soft)}
 .done{display:flex;align-items:center;gap:5px;font-size:14px;font-weight:650;color:var(--won)}.done .icon{width:14px;height:14px}.game>.icon{width:16px;height:16px;color:var(--soft)}
 .foot{flex:none;margin:0 -16px;padding:12px 16px 0;border-top:1px solid var(--line)}.foot button{width:100%}

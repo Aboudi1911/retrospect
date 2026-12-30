@@ -11,6 +11,7 @@ import { clockText } from './lib/times.js';
 import * as store from './store.js';
 import { el, svg, btn, man, board, path, gliding, stage, ring, icon, sign } from './draw.js';
 import { opening } from './opening.js';
+import { change, unfold } from './morph.js';
 
 const app = document.getElementById('app'), BEST = 'var(--better-move)', LAST = 'var(--last)', DARK = 'var(--reply)';
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }, WORD = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen' };
@@ -21,7 +22,7 @@ let turn = 0; // goes up whenever the screen changes, so slower work for an olde
 
 // ---------- Moving between screens. The phone's own Back works too. ----------
 const SCREENS = { home, games: list, paste, results, review, settings };
-function show(name, cls, ...kids) { turn++; clearInterval(player); app.replaceChildren(el('div', { className: `view ${name} ${cls}` }, ...kids)); document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue(cls === 'paper' ? '--paper' : '--field').trim(); }
+function show(name, cls, ...kids) { turn++; clearInterval(player); const moved = change(app, app.lastElementChild, el('div', { className: `view ${name} ${cls}` }, ...kids)); document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue(cls === 'paper' && !/games|results/.test(name) ? '--paper' : '--field').trim(); return moved; }
 function open(name, arg, replace) { history[replace ? 'replaceState' : 'pushState']({ name, arg, depth: (history.state?.depth || 0) + !replace }, ''); SCREENS[name](arg); }
 // Goes to a screen behind this one: back if it is the one before, otherwise straight there.
 function back(name) { if (history.state?.depth) history.back(); else open(name, null, true); }
@@ -80,13 +81,14 @@ function fetchGames() {
 }
 function list() {
   const user = store.get('user'); if (!user) return open('home', null, true);
-  const box = el('div', { className: 'list' }, [1, 2, 3, 4].map(() => el('div', { className: 'ghost' }))), now = turn + 1;
-  show('games', 'paper', el('div', { className: 'band' }, art(), el('div', { className: 'top' }, el('span', { className: 'name serif' }, logo(), 'Retrospect'), gear()), el('h1', { textContent: user }), btn('Change', () => open('home', { change: true }), 'plain')), box,
+  const box = el('div', { className: 'list' }, [1, 2, 3, 4].map(() => el('div', { className: 'ghost' }))), now = turn + 1; let waited = false; // whether the list had to be fetched first
+  const moved = show('games', 'paper', el('div', { className: 'band' }, art(), el('div', { className: 'top' }, btn([logo(), 'Retrospect'], () => history.state?.depth === 1 ? history.back() : open('home'), 'plain name serif', 'Retrospect, first screen'), gear()), el('h1', { textContent: user }), btn('Change', () => open('home', { change: true }), 'plain')), box,
     el('div', { className: 'foot' }, btn([clip(), 'Paste a game'], () => open('paste'))));
   document.querySelector('.band .plain:last-child').style.position = 'relative';
+  setTimeout(() => { waited = !box.querySelector('.game'); }, 60);
   fetchGames().then(all => {
     if (turn !== now) return; if (!all.length) return box.replaceChildren(el('div', { className: 'middle' }, el('p', { className: 'quiet', textContent: 'No finished games yet.' })));
-    box.replaceChildren(...all.map(g => { const [word, cls] = outcome(g), had = store.get('done:' + g.key); return btn([thumb(g), el('span', { className: 'who' }, el('em', { className: cls, textContent: word }), el('b', { textContent: foe(g) }), el('small', { textContent: [pace(g), when(g.at)].filter(Boolean).join('  ·  ') })), had ? el('span', { className: 'done', title: 'Your accuracy' }, icon('check-fat'), String(had.score)) : null, icon('caret-right')], () => look(g), 'game'); }));
+    box.replaceChildren(...all.map(g => { const [word, cls] = outcome(g), had = store.get('done:' + g.key); return btn([thumb(g), el('span', { className: 'who' }, el('em', { className: cls, textContent: word }), el('b', { textContent: foe(g) }), el('small', { textContent: [pace(g), when(g.at)].filter(Boolean).join('  ·  ') })), had ? el('span', { className: 'done', title: 'Your accuracy' }, icon('check-fat'), String(had.score)) : null, icon('caret-right')], () => look(g), 'game'); })); if (moved || waited) unfold(box, moved && !waited ? 230 : 0);
   }, e => { if (turn === now) box.replaceChildren(el('div', { className: 'middle' }, el('h1', { textContent: e.paused ? 'You have a Daily game running' : 'That did not work' }), el('p', { className: 'quiet', textContent: e.message }), btn('Try again', list, 'go'))); });
 }
 
