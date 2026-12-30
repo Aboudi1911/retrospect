@@ -2,6 +2,7 @@
 import { Chess } from './lib/chess.js';
 import * as C from './lib/core.js';
 import * as G from './lib/games.js';
+import { analyse } from './analyse.js';
 import { explain } from './lib/captions.js';
 import { KINDS, kindOf, isBad } from './lib/kinds.js';
 import { say } from './lib/words.js';
@@ -138,14 +139,14 @@ function look(g) {
   const n = game.fens.length, seen = Array(n).fill(null), fill = el('i'), count = el('span', { textContent: '' }), title = el('h1', { className: 'serif', textContent: 'Getting ready' }), W = 358, H = 84, pic = svg('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
   show('working', 'dark', el('div', { className: 'top' }, btn([icon('arrow-left'), 'Stop'], () => history.back(), 'plain')), art(), el('div', { className: 'live push' }, pic), el('div', { className: 'count', role: 'status' }, title, count), el('div', { className: 'bar' }, fill));
   const now = turn, stopped = () => turn !== now, share = s => g.me === 'w' ? C.whiteChance(s) : 1 - C.whiteChance(s);
-  // The graph draws itself from the end of the game back to the start, which is the order the engine works in.
-  const draw = () => { const a = seen.findIndex(Boolean); if (a < 0) return; const pts = seen.slice(a).map((s, i) => `${((a + i) / (n - 1) * W).toFixed(1)} ${(6 + (1 - share(s ?? seen[a])) * (H - 12)).toFixed(1)}`).join('L'); pic.replaceChildren(svg('path', { d: `M${a / (n - 1) * W} ${H}L${pts}L${W} ${H}Z`, fill: 'var(--graph-you)' }), svg('path', { d: `M0 ${H / 2}H${W}`, stroke: 'var(--graph-line)', opacity: .6 }), svg('path', { d: `M${pts}`, fill: 'none', stroke: 'var(--slider)', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke' })); };
+  // The graph draws itself from the first move to the last, which is the order the engine works in here.
+  const draw = () => { const b = seen.findLastIndex(Boolean); if (b < 0) return; const x = i => (i / (n - 1) * W).toFixed(1), pts = seen.slice(0, b + 1).map((s, i) => `${x(i)} ${(6 + (1 - share(s ?? seen[b])) * (H - 12)).toFixed(1)}`).join('L'); pic.replaceChildren(svg('path', { d: `M0 ${H}L${pts}L${x(b)} ${H}Z`, fill: 'var(--graph-you)' }), svg('path', { d: `M0 ${H / 2}H${W}`, stroke: 'var(--graph-line)', opacity: .6 }), svg('path', { d: `M${pts}`, fill: 'none', stroke: 'var(--slider)', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke' })); };
   last = last.then(async () => {
     if (stopped()) return; let lock = null; const stay = async () => { try { if (!document.hidden && !stopped()) lock = await navigator.wakeLock?.request('screen'); } catch {} }; stay(); document.addEventListener('visibilitychange', stay); // keeps the screen on
     try {
       const e = await getEngine(), at = new Map(game.fens.map((f, i) => [f, i])); if (stopped()) return; title.textContent = 'Analysing';
       const watched = { search: async (fen, ...rest) => { const r = await e.search(fen, ...rest); if (r[0]) { seen[at.get(fen)] = r[0]; draw(); } return r; } };
-      const positions = await C.analyse(game, watched, C.DEPTHS.standard, (i, all, again) => { if (again) { title.textContent = 'Double-checking'; fill.style.width = 90 + i / all * 10 + '%'; count.textContent = ''; } else { fill.style.width = i / all * 90 + '%'; count.textContent = `${i} of ${all}`; } }, stopped);
+      const positions = await analyse(game, watched, C.DEPTHS.standard, (i, all, again) => { if (again) { title.textContent = 'Double-checking'; fill.style.width = 90 + i / all * 10 + '%'; count.textContent = ''; } else { fill.style.width = i / all * 90 + '%'; count.textContent = `${i} of ${all}`; } }, stopped);
       if (!positions || stopped()) return; store.keep('look:', key.slice(5), { positions, at: Date.now() }, 40); ready(g, game, positions); open('results', null, true);
     } catch (e) { if (!stopped()) { problem('That did not work', e.message, btn('Try again', () => { history.back(); setTimeout(() => look(g), 60); }, 'go')); } }
     finally { document.removeEventListener('visibilitychange', stay); lock?.release().catch(() => {}); }

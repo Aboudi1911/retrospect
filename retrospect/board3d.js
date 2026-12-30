@@ -21,8 +21,8 @@ export async function board3d(canvas, svgText) {
   const R = .6, H = .5, ring = []; for (const [x, y, from] of [[8 - R, R, -90], [8 - R, 8 - R, 0], [R, 8 - R, 90], [R, R, 180]]) for (let i = 0; i <= 14; i++) { const a = (from + i * 90 / 14) * RAD; ring.push([x + R * Math.cos(a), y + R * Math.sin(a), a]); }
   const soft = paper(8, 8), g = canvas.getContext('2d'); let W = 0, HT = 0, D = 1;
   // `cam` looks at (x, y, z) from `dist` away and puts it at (sx, sy) on the canvas; `zoom` is the lens.
-  return { size(w, h, d) { W = w; HT = h; D = d; canvas.width = w * d; canvas.height = h * d; soft.width = Math.ceil(w / 24) + 1; soft.height = Math.ceil(h / 24) + 1; },
-    draw(cam, still) {
+  return { men, size(w, h, d) { W = w; HT = h; D = d; canvas.width = w * d; canvas.height = h * d; soft.width = Math.ceil(w / 24) + 1; soft.height = Math.ceil(h / 24) + 1; },
+    draw(cam, still, set = men) { // a man is [piece, x, y, white, height above the board, how solid]
       const P = cam.pitch * RAD, T = cam.turn * RAD, cP = Math.cos(P), sP = Math.sin(P), cT = Math.cos(T), sT = Math.sin(T);
       const at = (x, y, z = 0) => { const dx = cam.x - x, dy = y - cam.y, dz = z - cam.z, r = dx * cT - dy * sT, d = dx * sT + dy * cT, k = cam.zoom / Math.max(.4, cam.dist + d * cP - dz * sP); return [cam.sx - r * k, cam.sy - (d * sP + dz * cP) * k, k]; };
       const trace = (c, pts) => { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); }, poly = (pts, fill) => { trace(g, pts); g.fillStyle = fill; g.fill(); }, slab = z => ring.map(([x, y]) => at(x, y, z));
@@ -33,10 +33,11 @@ export async function board3d(canvas, svgText) {
       ring.forEach(([x, y, a], i) => { const [x2, y2] = ring[(i + 1) % ring.length], c = mix(A, B, .5 + .5 * Math.cos(a + 2)); poly([at(x, y), at(x2, y2), at(x2, y2, -H), at(x, y, -H)], c); g.strokeStyle = c; g.lineWidth = .7; g.stroke(); });
       g.save(); trace(g, slab(0)); g.clip(); g.fillStyle = dark; g.fill(); for (let x = 0; x < 8; x++) for (let y = 0; y < 8; y++) if ((x + y) % 2) poly([at(x, y), at(x + 1, y), at(x + 1, y + 1), at(x, y + 1)], light); g.restore();
       trace(g, slab(0)); g.strokeStyle = 'rgba(244,242,236,.55)'; g.lineWidth = .8; g.stroke();
-      for (const [id, , , w, [X, Y, k]] of men.map(m => [...m, at(m[1] + .5, m[2] + .5)]).sort((a, b) => a[4][2] - b[4][2])) {
+      for (const [id, x, y, w, z = 0, a = 1, [GX, GY, gk]] of set.map(([id, x, y, w, z, a]) => [id, x, y, w, z, a, at(x + .5, y + .5)]).sort((a, b) => a[6][2] - b[6][2])) {
+        const [X, Y, k] = z ? at(x + .5, y + .5, z) : [GX, GY, gk]; g.globalAlpha = a;
         const s = k * (id === 'p' ? .0118 : .0142); if (X < -70 * s || X > W + 70 * s || Y < -20 * s || Y > HT + 110 * s) continue;
-        const flat = Math.max(.12, sP) / .656; g.drawImage(dim, X - k * .47, Y - k * .27 * flat, k * 1.1, k * .54 * flat);
+        const flat = Math.max(.12, sP) / .656; g.drawImage(dim, GX - gk * .47, GY - gk * .27 * flat, gk * 1.1, gk * .54 * flat);
         g.save(); g.translate(X, Y); g.scale(s, s); g.translate(-50, -88); const px = s * (100 + 2 * PAD) * D, c = still || px > 440 ? null : copies[id + w].find(c => c.width >= px); if (c) g.drawImage(c, -PAD, -PAD, 100 + 2 * PAD, 100 + 2 * PAD); else man(g, id, w); g.restore();
-      }
+      } g.globalAlpha = 1;
     } };
 }
