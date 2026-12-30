@@ -1,0 +1,6 @@
+{
+  // Lets Cloudflare publish this folder as it is.
+  "name": "aboudirazzouk",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./" }
+}
