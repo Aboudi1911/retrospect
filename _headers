@@ -1,0 +1,3 @@
+# The chess engine is large and hardly ever changes, so phones keep it for a week.
+/retrospect/engine/*
+  Cache-Control: public, max-age=604800
