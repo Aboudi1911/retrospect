@@ -1,13 +1,13 @@
 /* No colours here, except shades mixed from the theme: those are all in themes.css, shared with the extension. */
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
 :root{--dim:color-mix(in srgb,var(--on-field) 82%,var(--field));--trough:color-mix(in srgb,var(--field) 72%,#000);--rim:color-mix(in srgb,var(--on-field) 45%,var(--field));--ease:cubic-bezier(.22,1,.36,1);
-  --scene:radial-gradient(120% 90% at 78% 62%,color-mix(in srgb,var(--field) 52%,var(--board-dark)) 0%,color-mix(in srgb,var(--field) 84%,var(--board-dark)) 55%,var(--field) 100%);
+  --scene:radial-gradient(70% 60% at 8% 4%,color-mix(in srgb,var(--board-dark) 52%,transparent),transparent),radial-gradient(75% 65% at 100% 35%,color-mix(in srgb,var(--accent) 55%,transparent),transparent),radial-gradient(80% 55% at 25% 100%,color-mix(in srgb,var(--board-dark) 38%,transparent),transparent),var(--field);
   --st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom)}
 html{background:var(--field);text-size-adjust:100%;-webkit-text-size-adjust:100%}
 body{margin:0;color:var(--ink);font:16px/1.35 var(--font);overscroll-behavior:none}
 #app{position:relative;height:100vh;height:100dvh}
 /* A phone's worth of screen, in the middle of anything larger. */
-.view{position:relative;height:100%;max-width:480px;margin:0 auto;overflow:hidden;display:flex;flex-direction:column;background:var(--paper);padding:var(--st) 16px calc(12px + var(--sb))}
+.view{position:relative;height:100%;max-width:480px;margin:0 auto;overflow:clip;display:flex;flex-direction:column;background:var(--paper);padding:var(--st) 16px calc(12px + var(--sb))}
 .view.dark{background:var(--scene);color:var(--on-field)}
 h1,h2,p{margin:0}h1{font-size:24px;line-height:1.2;letter-spacing:-.01em;overflow-wrap:anywhere}.serif,.brand h1{font-family:Fraunces,Georgia,serif;font-weight:700}
 button,.link,input,textarea{font:inherit;color:inherit}
@@ -26,7 +26,7 @@ button:active:not(:disabled){scale:.97;transition-duration:.06s}button:disabled{
 .problem{position:relative;font-size:15px;font-weight:600;min-height:20px}
 
 /* ---------- First screen ---------- */
-.home{padding-inline:20px}.home .art{width:min(138vw,664px);left:50%;translate:-50.5%;bottom:-34px}.home>*:not(.art){position:relative}
+.home{padding-inline:20px}.home{--w:min(138vw,664px)}.home .art{width:var(--w);left:50%;translate:-50.5%;bottom:calc(var(--w)*-.05)}.home>*:not(.art){position:relative}
 .brand{display:flex;align-items:center;gap:14px;margin:clamp(14px,4.2dvh,40px) 0 clamp(8px,3dvh,26px)}.brand .logo{width:64px;height:64px}.brand h1{font-size:clamp(34px,10.7vw,42px);line-height:1;letter-spacing:-.02em}.brand p{margin-top:7px;font-size:17px;line-height:1.1;color:var(--dim)}
 .home form{display:flex;flex-direction:column;gap:10px}label{font-size:15px;font-weight:650}
 input[type=text]{height:50px;border:1.5px solid var(--rim);border-radius:11px;background:var(--card);color:var(--ink);padding:0 14px;font-size:17px;width:100%}
@@ -35,10 +35,12 @@ input[type=text]{height:50px;border:1.5px solid var(--rim);border-radius:11px;ba
 
 /* Won, lost or drawn, down the edge of the card. */
 .game::before,.latest:not(.ghost)::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--soft)}.game,.latest{overflow:hidden;position:relative}.game.won::before,.latest.won::before{background:var(--won)}.game.lost::before,.latest.lost::before{background:var(--lost)}.game.drew::before,.latest.drew::before{opacity:.45}.list .game{padding-left:15px}.latest:not(.ghost){padding-left:13px;gap:10px}.latest:not(.ghost) .board{width:72px}.latest .act{padding:0 12px}
-.habit{width:100%;margin-top:10px;min-height:76px;text-align:left;border-radius:14px}.habit .who em{color:var(--dim)}.habit .who b{font-size:16px}.habit .who small{color:var(--dim)}.home:has(.habit) .art{bottom:-104px}
+.habit{width:100%;margin-top:10px;min-height:62px;text-align:left;border-radius:14px}.habit .who em{color:var(--dim)}.habit .who b{font-size:16px}
+/* The board takes the room that is left, and always shows down to its corner. */
+.home:has(.habit){--w:min(138vw,664px,(100dvh - 372px)*1.52)}
 /* The opening: the picture waits under a live board, and the words come in after it, one row at a time. */
 .home>.scene{position:absolute;inset:0;width:100%;height:100%;transition:opacity .3s}.home>.scene.gone{opacity:0;pointer-events:none}.opening .art{visibility:hidden}
-.opening>*:not(.art,.scene){opacity:0;translate:0 14px;pointer-events:none}.opening.in>*:not(.art,.scene){opacity:1;translate:0;pointer-events:auto;transition:opacity .95s ease-out,translate 1.15s var(--ease)}.opening.in>.scene{pointer-events:none}
+.opening{overflow:clip!important}.opening>*:not(.art,.scene){opacity:0;translate:0 14px;pointer-events:none}.opening.in>*:not(.art,.scene){opacity:1;translate:0;pointer-events:auto;transition:opacity .95s ease-out,translate 1.15s var(--ease)}.opening.in>.scene{pointer-events:none}
 .opening.in>.scene~*:nth-child(4){transition-delay:.16s}.opening.in>.scene~*:nth-child(5){transition-delay:.32s}.opening.in>.scene~*:nth-child(6){transition-delay:.48s}.opening.in>.scene~*:nth-child(7){transition-delay:.64s}
 
 .games{isolation:isolate}.moving{position:absolute;inset:0;z-index:2;will-change:height}.moving .brand h1,.moving .me b{width:max-content;overflow:visible}
@@ -87,14 +89,13 @@ textarea{width:100%;height:110px;padding:12px;border-radius:11px;border:1.5px so
 .turn{display:grid;grid-template-columns:30px 1fr 1fr;align-items:center}.turn:nth-child(odd){background:var(--stripe)}.turn small{text-align:right;padding-right:6px;font-size:13px;color:var(--soft)}.turn button{min-height:44px;justify-content:flex-start;gap:6px;padding:0 6px;border:0;border-radius:8px;background:none;font-size:15px}.turn button[aria-current]{background:var(--current)}.turn canvas{width:24px;height:24px;flex:none}.turn time{margin-left:auto;font-size:12px;font-weight:500;color:var(--soft)}.turn .label{width:20px;height:20px;margin-left:auto}.turn time+.label{margin-left:0}
 @media(min-height:760px){.review{--rest:460px}.moves{display:block}.review .graph{flex:none;height:46px;margin-top:0}}
 @media(max-width:374px){.steer{gap:6px}.steer button{padding:0 10px;font-size:15px}.acts button{padding:0 9px;font-size:13px}.head h1{font-size:17px}.kind{gap:5px}}
-@media(max-height:560px){.home .art{bottom:-120px}}
 /* The move that decided the game. It takes its room from the graph and the rows. */
 .turned{flex:none;display:flex;align-items:center;gap:11px;width:100%;min-height:54px;margin-top:12px;padding:6px 12px 6px 10px;text-align:left;line-height:1.25}.turned>span{flex:1;min-width:0}.turned small{display:block;font-size:12px;font-weight:550;color:var(--soft)}.turned b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.turned>.label{flex:none;width:24px;height:24px}.turned>.icon{flex:none;color:var(--soft)}
 .results:has(.turned){--g:clamp(50px,calc(26dvh - 109px),120px)}.results:has(.turned) .kind{height:clamp(20px,calc(8dvh - 28px),30px)}.results:has(.turned) .kinds:not(.open) .extra{height:0}.fresh .turned{animation:rise .6s .12s cubic-bezier(.3,.75,.1,1) backwards}
 /* A phone on its side: the board on the left, the rest beside it. */
 @media(orientation:landscape) and (max-height:500px){
   .view{max-width:none;overflow-y:auto;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
-  .home{padding-right:46%}.home .art{width:52%;left:auto;right:-4%;translate:none;bottom:-10px}.brand{margin:10px 0 6px}.working .art{width:320px;top:10px}
+  .home{padding-right:46%}.home .art{width:52%;left:auto;right:-4%;translate:none;bottom:0}.brand{margin:10px 0 6px}.working .art{width:320px;top:10px}
   .results .graph{flex:none}.kinds{margin:12px 0}
   .review{--b:calc(100dvh - 76px - var(--st) - var(--sb));display:grid;grid-template:auto auto auto auto 1fr/calc(var(--b) + 18px) minmax(0,1fr);column-gap:20px;overflow:hidden}.review>.top{grid-area:1/2}.review>.strip.foe{grid-area:1/1}.review>.row{grid-area:2/1/6/1;align-self:start}.review>.strip.you{grid-area:6/1}.review>.about{grid-area:2/2}.review>.graph{grid-area:3/2;height:46px;margin-top:8px}.review>.steer{grid-area:4/2}
 }
@@ -108,7 +109,7 @@ textarea{width:100%;height:110px;padding:12px;border-radius:11px;border:1.5px so
 ::view-transition-old(root){animation:none}::view-transition-new(root){animation:spread .7s cubic-bezier(.4,0,.2,1)}@keyframes spread{from{clip-path:circle(0 at var(--x) var(--y))}to{clip-path:circle(150vmax at var(--x) var(--y))}}
 
 /* ---------- From one screen to the next (flow.js) ---------- */
-#app{overflow:hidden}.fly{position:fixed;top:0;z-index:3;pointer-events:none;transition:opacity .2s}.fly.gone{opacity:0}.flown .art{visibility:hidden}
+#app{overflow:clip}.fly{position:fixed;top:0;z-index:3;pointer-events:none;transition:opacity .2s}.fly.gone{opacity:0}.flown .art{visibility:hidden}
 .under{position:absolute;inset:0;max-width:480px;margin:0 auto;background:var(--paper);overflow:hidden}.under i{display:block;background:var(--scene)}
 .view.leave,.view.flowing{position:absolute;inset:0;width:100%;background:none}.leave .band,.flowing .band{background:none}
 .leave{pointer-events:none}.leave>*{animation:out .26s both}.leave>.graph,.leave>.fold,.leave>.live{visibility:hidden}.leave .game{animation:drop .4s both}
