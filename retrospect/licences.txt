@@ -1,6 +1,6 @@
 Retrospect is free software under the GNU General Public License, version 3 (engine/LICENSE-GPLv3.txt).
 Its chess pieces and knight logo are its own drawings, under the same licence.
-Compatible with Chess.com. Not affiliated with or endorsed by Chess.com.
+Compatible with Chess.com. Not affiliated with or endorsed by Chess.com or Lichess.
 
 Parts made by others:
 
