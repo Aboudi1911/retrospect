@@ -50,7 +50,7 @@ button,input,textarea{font:inherit;min-height:44px;border-radius:9px;border:1.5p
 button{transition:scale .15s var(--ease),background-color .2s,border-color .2s,color .2s}button:hover{transition-duration:.15s,.12s,.12s,.12s}button:active:not(:disabled){scale:.97;transition-duration:.08s}header button:active:not(:disabled){scale:.93}
 .icon{width:1.1em;height:1.1em;flex:none;vertical-align:-.18em}button>.icon:not(:only-child){margin:0 .4em}button>.icon:first-child:not(:only-child){margin-left:0}button>.icon:last-child:not(:only-child){margin-right:0}
 .label{width:20px;height:20px;flex:none;display:block}
-.row{display:flex;gap:9px}.row>*{flex:1}.row>.sq{flex:0 0 44px;padding:0}.row>.skip{flex:0 0 auto;padding:8px 12px}.row>.wide{padding:0}.sum .row button{padding-inline:8px;white-space:nowrap}
+.row{display:flex;gap:9px}.row>*{flex:1}.row>.sq{flex:0 0 44px;padding:0}.row>.skip{flex:0 0 auto;padding:8px 12px}.row>.wide{padding:0}.row>.best .icon{margin-right:6px}.row>.best{flex:0 0 auto;padding:8px 12px;white-space:nowrap;background:var(--accent);color:var(--on-accent);border-color:var(--accent)}.sum .row button{padding-inline:8px;white-space:nowrap}
 .field{position:relative}.over{position:absolute;inset:var(--frame-size);pointer-events:none}.over canvas{position:absolute;left:0;top:0;width:12.5%;height:12.5%}
 .board{display:block;width:100%;aspect-ratio:1;border-radius:5px;user-select:none}
 .graph{flex:none;height:84px;background:var(--graph-foe);overflow:hidden;border-radius:7px;border:1px solid var(--graph-line);cursor:ew-resize;touch-action:none;user-select:none}.graph svg{display:block;pointer-events:none}

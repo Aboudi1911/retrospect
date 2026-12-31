@@ -40,7 +40,8 @@ Then press **My mistakes**, or **From the start** to walk through every move.
 | --- | --- |
 | Step through moves | `←` and `→`, or drag along the graph |
 | See why a move was bad | **Watch why** |
-| See the better move | **Show**, then **Play it out** |
+| See the best move at any point | **Best move** |
+| See how it would have gone | **Play it out**, once the best move is showing |
 | Find a better move yourself | **Try it** |
 | Review an older game | **Other games** |
 | Review a game against a bot | [Paste its PGN](#find-a-pgn), or turn on [Import from the page](#import-from-the-page) |

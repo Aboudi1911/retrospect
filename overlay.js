@@ -433,11 +433,11 @@ function go(p, still, back) {
   if (!view) {
     const level = evaluation(), big = stage(level), title = el('div', { className: 'head' }), detail = el('div', { className: 'detail' }), g = graph(p, go), moves = moveList(go);
     const b = { prev: btn(icon('caret-left'), () => go(view.p - 1), 'wide', 'Previous move'), next: btn(icon('caret-right'), () => go(view.p + 1), 'wide', 'Next move') };
-    view = { big, title, level, detail, moves, g, b, skip: btn('Next mistake', () => go((R.errors.find(i => i + 1 > view.p) ?? R.errors[0]) + 1), 'skip') }; view.skip.disabled = !R.errors.length;
+    view = { big, title, level, detail, moves, g, b, skip: btn('Next mistake', () => go((R.errors.find(i => i + 1 > view.p) ?? R.errors[0]) + 1), 'skip'), best: btn([icon('star'), 'Best move'], () => view.better ? go(view.p) : better(), 'best') }; view.skip.disabled = !R.errors.length;
     new ResizeObserver(() => { if (detail.isConnected && view?.detail === detail) moves.fit(place()); }).observe(moves);
-    show(el('div', { className: 'two' }, big, el('div', { className: 'side panel' }, el('div', { className: 'card' }, el('div', { className: 'about' }, title), detail, moves), el('div', { className: 'steer' }, g, el('div', { className: 'row' }, b.prev, b.next, view.skip)))));
+    show(el('div', { className: 'two' }, big, el('div', { className: 'side panel' }, el('div', { className: 'card' }, el('div', { className: 'about' }, title), detail, moves), el('div', { className: 'steer' }, g, el('div', { className: 'row' }, b.prev, b.next, view.best, view.skip)))));
   } else if (view.p === p && !view.better) return;
-  $('back').hidden = false; view.p = p; view.better = null; view.g.set(p); view.b.prev.disabled = p === 0; view.b.next.disabled = p === n;
+  $('back').hidden = false; view.p = p; view.better = null; view.best.disabled = !p || !C.betterThan(R.game, R.positions, p - 1); view.best.setAttribute('aria-pressed', false); view.g.set(p); view.b.prev.disabled = p === 0; view.b.next.disabled = p === n;
   const undo = !still && from === p + 1 ? R.full[p] : null;
   if (!p) { view.big.set(board(R.game.fens[0], { flip: flip(), label: 'Starting position' }), 0, undo && gliding(undo, {}, true)); view.title.replaceChildren(el('h1', { textContent: 'Start' })); view.level.set(R.positions[0][0], R.positions[0][0]); unfold(0, !still); return; }
   const i = p - 1, m = R.full[i], k = R.kinds[i], K = KINDS[k], x = explain(R.game, R.positions, i, R.me), f = flip(), bad = isBad(k), own = m.color === R.me;
@@ -454,7 +454,7 @@ function go(p, still, back) {
 // Shows the better move beside the one that was played, on the board as it was before. Any step goes back to the game.
 function better() {
   const i = view.p - 1, x = explain(R.game, R.positions, i, R.me), m = x.best, was = R.full[i]; if (!m) return;
-  view.better = m; view.level.set(R.positions[i][0], R.positions[i][0]);
+  view.better = m; view.best.setAttribute('aria-pressed', true); view.level.set(R.positions[i][0], R.positions[i][0]);
   view.big.set(board(m.before, { flip: flip(), arrows: [...path(was, KINDS[R.kinds[i]].arrow), ...path(m, BEST)], badge: [m.to, 'best'], turned: m.from, label: `Better: ${say(m)}. Played: ${say(was)}` }), i);
   view.title.replaceChildren(...heading('best', el('span', { textContent: `Move ${m.before.split(' ')[5]}  |  Better` }), say(m)));
   const back = btn('Back to the move played', () => go(view.p), 'go'); if (was.color === R.me) back.textContent = 'Back to your move';
