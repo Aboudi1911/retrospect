@@ -18,6 +18,7 @@ import { learn, knows, records, goal, GOALS, RUN } from './habits.js';
 import { left } from './today.js';
 import { practice } from './practice.js';
 import { roll } from './lib/reel.js';
+import { swap, tell, open as unfurl, shake } from './lib/swap.js';
 
 const app = document.getElementById('app'), BEST = 'var(--better-move)', LAST = 'var(--last)', DARK = 'var(--reply)';
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }, WORD = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen' };
@@ -55,9 +56,9 @@ function home(trouble) {
     const input = el('input', { id: 'user', type: 'text', autocomplete: 'username', autocapitalize: 'none', spellcheck: false, enterKeyHint: 'go', placeholder: 'username', value: trouble?.name || '' }), said = el('div', { className: 'problem', role: 'status' }), send = el('button', { className: 'light', textContent: 'Show my games' });
     input.setAttribute('autocorrect', 'off');
     const form = el('form', { onsubmit: async e => {
-      e.preventDefault(); const name = input.value.trim().replace(/^@/, ''), now = turn; if (!/^[\w-]{2,40}$/.test(name)) { said.textContent = name ? 'Check the spelling.' : 'Type your username first.'; return input.focus(); }
-      send.disabled = true; said.textContent = 'Checking…';
-      try { const found = await G.playerExists(name); if (turn !== now) return; if (!found) said.textContent = 'No player with that name.'; else { store.set('user', name); games = null; history.replaceState({ name: 'home', depth: history.state?.depth || 0 }, ''); input.blur(); return open('games'); } } catch (x) { if (turn !== now) return; said.textContent = x.message; }
+      e.preventDefault(); const name = input.value.trim().replace(/^@/, ''), now = turn; if (!/^[\w-]{2,40}$/.test(name)) { tell(said, name ? 'Check the spelling.' : 'Type your username first.'); shake(input); return input.focus(); }
+      send.disabled = true; tell(said, 'Checking…');
+      try { const found = await G.playerExists(name); if (turn !== now) return; if (!found) { tell(said, 'No player with that name.'); shake(input); } else { store.set('user', name); games = null; history.replaceState({ name: 'home', depth: history.state?.depth || 0 }, ''); input.blur(); return open('games'); } } catch (x) { if (turn !== now) return; tell(said, x.message); }
       send.disabled = false;
     } }, el('label', { htmlFor: 'user', textContent: 'Your Chess.com username' }), input, send, btn([clip(), 'Paste a game'], () => open('paste'), 'shade'), said);
     return show('home', 'dark', art(), brand, form);
@@ -66,9 +67,9 @@ function home(trouble) {
   show('home', 'dark', art(), el('div', { className: 'brand' }, ...brand.childNodes), el('div', { className: 'me' }, el('div', {}, el('b', { textContent: user }), goal(user) ? el('small', { textContent: `Next game: ${GOALS[goal(user).kind].replace(/^./, c => c.toLowerCase())}` }) : null), btn('Change', () => home({ change: true }), 'plain')), slot,
     el('div', { className: 'pair' }, btn('Games', () => open('games'), 'shade', 'All my games'), btn(['Practice', el('small', { textContent: left(user) ? left(user) < 5 ? `${left(user)} left today` : 'Five for today' : 'Done for today' })], () => open('practice'), 'shade two', 'Practice')));
   fetchGames().then(all => {
-    backfill(all); if (turn !== now) return; const g = all[0]; if (!g) return slot.replaceChildren(el('p', { className: 'quiet', style: 'height:108px;display:grid;place-items:center', textContent: 'No finished games yet.' }));
-    const [word] = outcome(g), b = btn([thumb(g), el('span', { className: 'who' }, el('em', { className: outcome(g)[1], textContent: `Latest game: ${word.toLowerCase()}` }), el('b', { textContent: foe(g) }), el('small', { textContent: [pace(g), when(g.at)].filter(Boolean).join('  ·  ') })), el('span', { className: 'act', textContent: 'Review' })], () => look(g), `latest ${outcome(g)[1] || 'drew'}`); b.dataset.key = g.key; slot.replaceChildren(b);
-  }, e => { if (turn === now) slot.replaceChildren(btn([el('span', { className: 'who' }, el('b', { textContent: 'Could not get your games' }), el('small', { textContent: e.message })), el('span', { className: 'act', textContent: 'Try again' })], () => home(), 'latest trouble')); });
+    backfill(all); if (turn !== now) return; const g = all[0]; if (!g) return swap(slot, el('p', { className: 'quiet', style: 'height:108px;display:grid;place-items:center', textContent: 'No finished games yet.' }));
+    const [word] = outcome(g), b = btn([thumb(g), el('span', { className: 'who' }, el('em', { className: outcome(g)[1], textContent: `Latest game: ${word.toLowerCase()}` }), el('b', { textContent: foe(g) }), el('small', { textContent: [pace(g), when(g.at)].filter(Boolean).join('  ·  ') })), el('span', { className: 'act', textContent: 'Review' })], () => look(g), `latest ${outcome(g)[1] || 'drew'}`); b.dataset.key = g.key; swap(slot, b);
+  }, e => { if (turn === now) swap(slot, btn([el('span', { className: 'who' }, el('b', { textContent: 'Could not get your games' }), el('small', { textContent: e.message })), el('span', { className: 'act', textContent: 'Try again' })], () => home(), 'latest trouble')); });
 }
 
 // Games reviewed before this was kept are read once more, quietly, one at a time.
@@ -105,9 +106,9 @@ function list() {
   document.querySelector('.band .plain:last-child').style.position = 'relative';
   setTimeout(() => { waited = !box.querySelector('.game'); }, 60);
   fetchGames().then(all => {
-    if (turn !== now) return; if (!all.length) return box.replaceChildren(el('div', { className: 'middle' }, el('p', { className: 'quiet', textContent: 'No finished games yet.' })));
+    if (turn !== now) return; if (!all.length) return swap(box, el('div', { className: 'middle' }, el('p', { className: 'quiet', textContent: 'No finished games yet.' })));
     box.replaceChildren(...all.map(gameCard)); if (moved || waited) scrolled = 0; else box.scrollTop = scrolled; box.onscroll = () => { scrolled = box.scrollTop; }; if (moved || waited) unfold(box, moved && !waited ? 230 : 0);
-  }, e => { if (turn === now) box.replaceChildren(el('div', { className: 'middle' }, el('h1', { textContent: 'That did not work' }), el('p', { className: 'quiet', textContent: e.message }), btn('Try again', list, 'go'))); });
+  }, e => { if (turn === now) swap(box, el('div', { className: 'middle' }, el('h1', { textContent: 'That did not work' }), el('p', { className: 'quiet', textContent: e.message }), btn('Try again', list, 'go'))); });
 }
 
 // ---------- Practice, in practice.js ----------
@@ -121,8 +122,8 @@ function paste() {
   const share = svg('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, ...[[6, 12], [17, 6], [17, 18]].map(([cx, cy]) => svg('circle', { cx, cy, r: 2.6 })), svg('path', { d: 'M8.4 10.8L14.700 7.300M8.4 13.200l6.300 3.500' }));
   const line = d => svg('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'aria-hidden': 'true' }, svg('path', { d })), glass = line('M15.500 15.500L20.500 20.500M4 10.500a6.500 6.500 0 1 0 13 0a6.500 6.500 0 1 0-13 0'), dots = line('M4 7h16M4 12h16M4 17h16');
   const setup = el('div', { className: 'setup' }, board('8/8/8/8/8/8/8/8 w - - 0 1', { letters: false, label: 'Your game goes here' }));
-  const take = text => { const t = pasted(text); if (t) { said.textContent = t; area.value = ''; } };
-  const press = async () => { let text = ''; try { text = await navigator.clipboard.readText(); } catch { area.hidden = false; setup.hidden = true; area.focus(); said.textContent = 'Hold your finger in the box, then choose Paste.'; return; } take(text); };
+  const take = text => { const t = pasted(text); if (t) { tell(said, t); area.value = ''; if (!/…$/.test(t)) shake(said); } };
+  const press = async () => { let text = ''; try { text = await navigator.clipboard.readText(); } catch { unfurl(area, true); unfurl(setup, false); area.focus(); tell(said, 'Hold your finger in the box, then choose Paste.'); return; } take(text); };
   show('paste', 'paper', top('Back', store.get('user') ? 'games' : 'home', false), el('h1', { textContent: 'Paste a game' }), el('div', { className: 'steps' }, (/android/i.test(navigator.userAgent) ? [[dots, 'More'], ['PGN', 'Export PGN'], [clip(), 'Copy']] : [[glass, 'Analysis'], [share, 'Options, Share'], [clip(), 'Copy']]).map(([pic, text], i) => el('div', {}, el('span', {}, pic), `${i + 1}. ${text}`))), el('p', { className: 'quiet', textContent: 'In the Chess.com app, on your finished game.' }), el('p', { className: 'never' }, sign('inaccuracy'), 'Never paste a game you are still playing'), area, said, setup,
     el('div', { className: 'stack push' }, btn([clip(), 'Paste'], press, 'go tall'), btn('Choose a file', () => file.click()), file));
 }
@@ -184,9 +185,9 @@ function look(g, p) { // `p` opens that move in place of the results
   last = last.then(async () => {
     if (stopped()) return; let lock = null; const stay = async () => { try { if (!document.hidden && !stopped()) lock = await navigator.wakeLock?.request('screen'); } catch {} }; stay(); document.addEventListener('visibilitychange', stay); // keeps the screen on
     try {
-      await warm(n => { if (!stopped()) { title.textContent = 'Fetching the engine'; count.textContent = 'only this once'; fill.style.width = n + '%'; } }); if (stopped()) return; fill.style.width = 0; count.textContent = ''; title.textContent = 'Getting ready'; const e = await getEngine(), at = new Map(game.fens.map((f, i) => [f, i])); if (stopped()) return; title.textContent = 'Analysing';
+      await warm(n => { if (!stopped()) { tell(title, 'Fetching the engine'); count.textContent = 'only this once'; fill.style.width = n + '%'; } }); if (stopped()) return; fill.style.width = 0; count.textContent = ''; tell(title, 'Getting ready'); const e = await getEngine(), at = new Map(game.fens.map((f, i) => [f, i])); if (stopped()) return; tell(title, 'Analysing');
       const watched = { search: async (fen, ...rest) => { const r = await e.search(fen, ...rest); if (r[0]) { seen[at.get(fen)] = r[0]; } return r; } };
-      const positions = await analyse(game, watched, C.DEPTHS.standard, (i, all, again) => { if (again) { title.textContent = 'Double-checking'; fill.style.width = 90 + i / all * 10 + '%'; count.textContent = ''; } else { reached(i - 1); fill.style.width = i / all * 90 + '%'; count.textContent = `${i} of ${all}`; } }, stopped);
+      const positions = await analyse(game, watched, C.DEPTHS.standard, (i, all, again) => { if (again) { tell(title, 'Double-checking'); fill.style.width = 90 + i / all * 10 + '%'; count.textContent = ''; } else { reached(i - 1); fill.style.width = i / all * 90 + '%'; count.textContent = `${i} of ${all}`; } }, stopped);
       if (!positions || stopped()) return; store.keep('look:', key.slice(5), { positions, at: Date.now() }, 40); navigator.storage?.persist?.().catch(() => {}); /* so the browser does not clear this away */ ready(g, game, positions); p ? open('review', p, true) : open('results', null, true);
     } catch (e) { if (!stopped()) { problem('That did not work', e.message, btn('Try again', () => { history.back(); setTimeout(() => look(g), 60); }, 'go')); } }
     finally { document.removeEventListener('visibilitychange', stay); lock?.release().catch(() => {}); }
@@ -223,7 +224,7 @@ function results() {
   const rows = Object.keys(KINDS).map((k, i) => { const n = line(k); n.style.setProperty('--i', i); return n; }), more = btn(icon('caret-down'), () => { const on = kinds.classList.toggle('open'); more.setAttribute('aria-expanded', on); }, 'more', 'Show all labels'), kinds = el('div', { className: 'kinds' }, rows, more); more.setAttribute('aria-expanded', 'false');
   const tip = el('p', { className: 'kept tip', hidden: true, textContent: 'How close each move was to the best one, out of 100' });
   show('results', 'paper', el('div', { className: 'band' }, el('div', { className: 'top' }, btn([icon('arrow-left'), 'Back'], () => back('games'), 'plain'), el('h1', { className: 'serif', textContent: word === 'Draw' ? 'A draw' : `You ${word.toLowerCase()}` }), gear()),
-    el('div', { className: 'rings', onclick: () => { tip.hidden = !tip.hidden; } }, ring(R.precision[R.me], 'You', 'var(--on-field)', speed(R.me)), calm.matches ? null : el('div', { className: 'mid' }), ring(R.precision[them], foe(R.g), 'var(--foe)', speed(them))), tip, kept()), turned(), kinds, el('div', { className: 'fold' }, graph(null, p => open('review', p))),
+    el('div', { className: 'rings', onclick: () => unfurl(tip) }, ring(R.precision[R.me], 'You', 'var(--on-field)', speed(R.me)), calm.matches ? null : el('div', { className: 'mid' }), ring(R.precision[them], foe(R.g), 'var(--foe)', speed(them))), tip, kept()), turned(), kinds, el('div', { className: 'fold' }, graph(null, p => open('review', p))),
     el('div', { className: R.errors.length ? 'pair' : 'stack' }, R.errors.length ? btn(R.errors.length === 1 ? 'My mistake' : `My ${R.errors.length} mistakes`, () => open('review', R.errors[0] + 1), 'go') : null, btn('From the start', () => open('review', 1), R.errors.length ? '' : 'go'))); if (fresh && !calm.matches) { const v = app.lastElementChild; v.classList.add('fresh'); countUp(v); }
 }
 // Each score rolls into place while its ring fills. The number itself stays in the ring, out of sight until then.
@@ -255,7 +256,7 @@ function review(p) {
   const row = c => el('div', { className: `strip ${c === R.me ? 'you' : 'foe'}` }), was = el('i', { className: 'was' }), diff = el('i'), level = el('div', { className: 'eval', role: 'img' }, was, diff), big = stage(flip()), head = el('div', { className: 'head' }), note = el('div', { className: 'note' }), acts = el('div', { className: 'acts' }), g = graph(p ?? 0, (q, still) => go(q, still));
   const prev = btn(icon('caret-left'), () => view.step(-1), '', 'Previous move'), next = btn(icon('caret-right'), () => view.step(1), '', 'Next move'), skip = btn('', () => { const i = R.errors.find(i => i + 1 > view.p); i === undefined ? finish() : go(i + 1); }, 'skip');
   const foeRow = row(flip() ? 'w' : 'b'), youRow = row(R.me), moves = moveList(go);
-  view = { p: null, mode: 'move', big, head, note, acts, g, prev, next, skip, moves, level(a, b) { const x = mine(a) * 100, y = mine(b) * 100, low = Math.min(x, y); was.style.height = low + '%'; diff.style.bottom = low + '%'; diff.style.height = Math.abs(x - y) + '%'; diff.className = y > x ? 'up' : 'down'; this.score.textContent = score(b); this.score.setAttribute('aria-label', `${score(b)}. What does this mean?`); level.setAttribute('aria-label', `Who is winning: ${score(b)}. Your share is at the bottom.`); }, score: btn('', () => { if (view.mode === 'move') view.note.replaceChildren(el('span', { textContent: 'Above zero, you are ahead. 1 is about a pawn.' })); }, 'score plain'), foeRow, youRow };
+  view = { p: null, mode: 'move', big, head, note, acts, g, prev, next, skip, moves, level(a, b) { const x = mine(a) * 100, y = mine(b) * 100, low = Math.min(x, y); was.style.height = low + '%'; diff.style.bottom = low + '%'; diff.style.height = Math.abs(x - y) + '%'; diff.className = y > x ? 'up' : 'down'; tell(this.score, score(b)); this.score.setAttribute('aria-label', `${score(b)}. What does this mean?`); level.setAttribute('aria-label', `Who is winning: ${score(b)}. Your share is at the bottom.`); }, score: btn('', () => { if (view.mode === 'move') swap(view.note, el('span', { textContent: 'Above zero, you are ahead. 1 is about a pawn.' })); }, 'score plain'), foeRow, youRow };
   swipes(big);
   show('review', 'paper', top(via ? 'Back' : 'Results', via ? 'practice' : 'results'), foeRow, el('div', { className: 'row' }, level, big), youRow, el('div', { className: 'about' }, head, note, acts), moves, g, el('div', { className: 'steer' }, prev, next, skip));
   go(p ?? 0, true);
@@ -264,11 +265,11 @@ function review(p) {
 function strips(p) {
   for (const [c, row] of [[flip() ? 'w' : 'b', view.foeRow], [R.me, view.youRow]]) {
     const took = R.game.moves.slice(0, p).filter(m => m.color === c && m.captured).map(m => m.captured).sort((a, b) => VALUE[a] - VALUE[b] || (a < b ? 1 : -1)), lead = new Chess(R.game.fens[p]).board().flat().filter(Boolean).reduce((n, m) => n + (m.color === c ? 1 : -1) * VALUE[m.type], 0), other = c === 'w' ? 'b' : 'w';
-    row.replaceChildren(el('b', { textContent: c === R.me ? 'You' : foe(R.g) }), ...(took.length ? [el('span', { role: 'img', 'aria-label': `Took ${took.map(t => WORD[t]).join(', ')}` }, took.map((t, i) => man(other + t, t === took[i - 1] ? 'same' : '')))] : []), ...(lead > 0 ? [el('i', { textContent: `+${lead}` })] : []), ...(c === R.me ? [view.score] : []));
+    row.replaceChildren(el('b', { textContent: c === R.me ? 'You' : foe(R.g) }), ...(took.length ? [el('span', { role: 'img', 'aria-label': `Took ${took.map(t => WORD[t]).join(', ')}` }, took.map((t, i) => man(other + t, t === took[i - 1] ? 'same' : '')))] : []), ...(lead > 0 ? [el('i', { textContent: `+${lead}` })] : []), ...(c === R.me ? [view.score] : [])); const n = view.took?.[c]; if (!calm.matches && n !== undefined && took.length === n + 1) row.querySelector('canvas:last-child')?.animate([{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.34,1.4,.64,1)' }); (view.took ||= {})[c] = took.length;
   }
 }
-const said = (title, right, text, link) => { view.head.replaceChildren(el('h1', { textContent: title }), ...(right ? [right] : [])); view.note.replaceChildren(el('span', { textContent: text }), ...(link ? [link] : [])); };
-const act = (...list) => view.acts.replaceChildren(...list);
+const said = (title, right, text, link) => { swap(view.head, el('h1', { textContent: title }), right); swap(view.note, el('span', { textContent: text }), link); };
+const act = (...list) => swap(view.acts, ...list);
 function go(p, still) {
   clearInterval(player); const n = R.game.moves.length; p = Math.max(0, Math.min(n, p)); flow.now3d.ply = p; const from = view.mode === 'move' ? view.p : null; if (from === p) return;
   Object.assign(view, { p, mode: 'move', step: d => go(view.p + d) }); view.prev.disabled = !p; view.next.disabled = p === n; view.g.set(p); view.moves.set(p); strips(p); ahead(p);
@@ -283,7 +284,7 @@ function go(p, still) {
   act(...(!bad ? [((b) => { b.disabled = !best; return b; })(btn([icon('star'), 'Best move'], () => better(i), 'go fill'))] : [btn(x.missed ? 'Watch the mate' : 'Watch why', () => watch(i, x.missed)), x.best ? btn([icon('star'), 'Best move'], () => better(i), own ? '' : 'go fill') : null, x.best && own ? btn('Try it', () => attempt(i), 'go fill') : null].filter(Boolean)));
 }
 // The button says which mistake is next, and ends when there are no more.
-function ahead(p) { const k = R.errors.findIndex(i => i + 1 > p), n = R.errors.length; view.skip.disabled = !n; view.skip.replaceChildren(...(n && k < 0 ? ['Finish'] : ['Next mistake', el('small', { textContent: n ? `${k + 1} of ${n}` : 'none' })])); }
+function ahead(p) { const k = R.errors.findIndex(i => i + 1 > p), n = R.errors.length; view.skip.disabled = !n; swap(view.skip, ...(n && k < 0 ? [el('span', { textContent: 'Finish' })] : [el('span', { textContent: 'Next mistake' }), el('small', { textContent: n ? `${k + 1} of ${n}` : 'none' })])); }
 function finish() {
   const n = R.errors.length, p = view.p; if (view.mode !== 'move') { view.p = null; go(p, true); } view.mode = 'done'; view.step = d => go(p + d); view.skip.disabled = true;
   said(n === 1 ? 'That was your mistake' : 'That was your last mistake', el('span', { className: 'pill' }, icon('check-fat')), n === 1 ? 'Only one in this game' : `${n} in this game`); act(btn('Results', () => via ? open('results') : back('results')), btn('Practise these', () => open('drill', 'game:' + R.g.key), 'go fill'));
@@ -350,7 +351,7 @@ function shut() { if (!sheet) return; const { box, dim, back } = sheet; sheet = 
 // Everything this phone remembers, as one file: for a new phone, or in case the browser clears it.
 function saveCopy() { const a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify({ retrospect: 1, saved: store.dump() })], { type: 'application/json' })), download: `retrospect-${new Date().toLocaleDateString('sv')}.json` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 function settings() {
-  if (sheet) return; const copied = el('p', { className: 'problem', role: 'status', hidden: true }), pick = el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => { let n = 0; try { const d = JSON.parse(await pick.files[0].text()); n = d.retrospect === 1 ? store.restore(d.saved) : 0; } catch {} pick.value = ''; if (n) return location.reload(); copied.hidden = false; copied.textContent = 'That is not a copy of your progress.'; } });
+  if (sheet) return; const copied = el('p', { className: 'problem', role: 'status', hidden: true }), pick = el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => { let n = 0; try { const d = JSON.parse(await pick.files[0].text()); n = d.retrospect === 1 ? store.restore(d.saved) : 0; } catch {} pick.value = ''; if (n) return location.reload(); copied.textContent = 'That is not a copy of your progress.'; unfurl(copied, true); shake(copied); } });
   const user = store.get('user'), away = () => history.back(), themes = el('div', { className: 'themes', role: 'radiogroup' }, THEMES.map(t => { const b = el('button', { type: 'button', role: 'radio', onclick: e => spread(t.id, e) }, el('i', {}, [1, 2, 3, 4, 5, 6].map(() => el('u'))), el('span', { textContent: t.name })); b.dataset.theme = t.id; return b; })), mark = () => [...themes.children].forEach(b => b.setAttribute('aria-checked', b.dataset.theme === document.documentElement.dataset.theme)); themes.setAttribute('aria-label', 'Theme'); mark();
   const grip = el('div', { className: 'grip' }, el('h1', { textContent: 'Settings' }), btn('Done', away, 'plain')), dim = el('div', { className: 'dim', onclick: away });
   const box = el('div', { className: 'settings', role: 'dialog', tabIndex: -1 }, grip, el('div', { className: 'me' }, el('b', { textContent: user || 'No username yet' }), btn(user ? 'Change' : 'Set', () => open('home', { change: true }), 'plain')), el('h2', { textContent: 'Theme' }), themes,

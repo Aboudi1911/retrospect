@@ -42,16 +42,17 @@ const lifted = (fen, q) => { const c = new Chess(fen), rows = fen.split(' '); ro
 const SLIDE = 420, EASE = 'cubic-bezier(.45,.05,.3,1)', SNAP = 'cubic-bezier(.2,.8,.3,1)';
 // The big board. `set` shows a picture, sliding a piece into place first when it is given one, and answers when it is there.
 export function stage(flip) {
-  const box = el('div', { className: 'stage' }); let halt = () => {};
+  const box = el('div', { className: 'stage' }); let halt = () => {}, at = 0;
   const cell = q => { const x = q.charCodeAt(0) - 97, y = 8 - q[1]; return flip ? [7 - x, 7 - y] : [x, y]; }, place = ([x, y]) => `translate(${x * 100}%,${y * 100}%)`;
   box.set = (pic, glide) => {
-    halt(); halt = () => {}; if (!glide || calm.matches) { box.replaceChildren(pic); return Promise.resolve(); }
+    halt(); halt = () => {}; const soon = performance.now() - at < 260, old = box.querySelector(':scope>.board'); at = performance.now(); if (!glide || calm.matches) { box.replaceChildren(pic); if (!soon && old && box.isConnected && !box.closest('.flowing')) under(old, pic); return Promise.resolve(); }
     const ms = glide.ms || SLIDE, over = el('div', { className: 'over' }, glide.men.map(([from, to, id], i) => { const n = man(id); n.animate([{ transform: place(!i && glide.start || cell(from)) }, { transform: place(cell(to)) }], { duration: ms, easing: glide.ms ? SNAP : EASE, fill: 'both' }); return n; }));
     box.replaceChildren(board(glide.fen, { flip, marks: glide.marks, label: pic.getAttribute('aria-label') }), over);
     return new Promise(done => { const timer = setTimeout(() => { box.replaceChildren(pic); done(); }, ms + 20); halt = () => { clearTimeout(timer); done(); }; });
   };
   // Swaps the picture softly, for when only its colours change.
-  box.fade = pic => { const old = box.firstChild; box.set(pic); if (!old || calm.matches) return; box.prepend(old); pic.classList.add('fresh'); const timer = setTimeout(() => old.remove(), 240); halt = () => { clearTimeout(timer); old.remove(); }; };
+  const under = (old, pic) => { if (calm.matches || old === pic) return; box.prepend(old); pic.classList.add('fresh'); const end = () => { old.remove(); pic.classList.remove('fresh'); }, timer = setTimeout(end, 220); halt = () => { clearTimeout(timer); end(); }; };
+  box.fade = pic => { const old = box.firstChild; at = performance.now(); box.set(pic); if (old) under(old, pic); };
   // Lets `me` make one move, by tapping or by dragging. `done` gets the move, and what `set` needs to finish it from where the piece is.
   box.play = (fen, me, done, after) => { // `after` is their move, which stays marked
     const c = new Chess(fen), all = c.moves({ verbose: true }), last = after ? { [after.from]: 'var(--last)', [after.to]: 'var(--last)' } : {}, plain = board(fen, { flip, marks: last }), layer = el('div', { className: 'over hand', tabIndex: 0, role: 'application' }), told = el('span', { className: 'told', role: 'status' }); layer.setAttribute('aria-label', 'Board. Arrow keys move, Enter picks up and puts down.'); let base = plain, from = null, piece = null, held = null, over = null, back = null;
