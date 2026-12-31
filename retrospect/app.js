@@ -17,6 +17,7 @@ import * as flow from './flow.js';
 import { learn, knows, records, goal, GOALS, RUN } from './habits.js';
 import { left } from './today.js';
 import { practice } from './practice.js';
+import { playing } from './play.js';
 import { roll } from './lib/reel.js';
 import { swap, tell, open as unfurl, shake } from './lib/swap.js';
 
@@ -113,7 +114,7 @@ function list() {
 
 // ---------- Practice, in practice.js ----------
 let via = false; // the review was opened at one move from there, so Back goes back there
-Object.assign(SCREENS, practice({ show, open, back, top, look, foe, when, gameCard, fetchGames, backfill, rating: () => games?.every.find(g => g.rating)?.rating, answers, getEngine: () => getEngine(), everyGame: () => games?.every || [], turn: () => turn }));
+const lend = { card: async o => { const { card, send } = await import('./card.js'); await send(await card(o, store.get('user')), o.name); }, lastView: () => app.lastElementChild, show, open, back, top, look, foe, when, gameCard, fetchGames, backfill, rating: () => games?.every.find(g => g.rating)?.rating, answers, getEngine: () => getEngine(), everyGame: () => games?.every || [], turn: () => turn }; lend.playing = playing(lend); SCREENS.play = lend.playing.play; Object.assign(SCREENS, practice(lend));
 
 // ---------- Paste a game ----------
 function paste() {
@@ -196,10 +197,10 @@ function look(g, p) { // `p` opens that move in place of the results
 // Every move that was as good as the best one, for a challenge, which is judged without the engine.
 function answers(g, p) { try { const game = C.loadGame(g.pgn), all = store.get('look:' + C.gameId(game)).positions[p - 1], good = s => g.me === 'w' ? C.whiteChance(s) : 1 - C.whiteChance(s); return all.filter(s => good(all[0]) - good(s) < .03).map(s => s.pv[0]); } catch { return null; } }
 function judged(g, game, positions) {
-  const grades = C.grade(game, positions), kinds = grades.map((_, i) => kindOf(game, grades, i)), me = g.me; return { g, game, positions, me, grades, kinds, errors: kinds.map((_, i) => i).filter(i => isBad(kinds[i]) && game.moves[i].color === me) };
+  const grades = C.grade(game, positions), kinds = grades.map((_, i) => kindOf(game, grades, i)), me = g.me; return { g, game, positions, me, grades, kinds, precision: C.accuracy(game, positions), errors: kinds.map((_, i) => i).filter(i => isBad(kinds[i]) && game.moves[i].color === me) };
 }
 function ready(g, game, positions) {
-  R = { ...judged(g, game, positions), precision: C.accuracy(game, positions), full: game.moves.map((m, i) => new Chess(game.fens[i]).move(m.san)) }; const mark = R.precision[R.me];
+  R = { ...judged(g, game, positions), full: game.moves.map((m, i) => new Chess(game.fens[i]).move(m.san)) }; const mark = R.precision[R.me];
   if (mark != null) store.keep('done:', g.key, { score: Math.round(mark), at: Date.now() }, 200); learn(R);
 }
 
@@ -275,13 +276,14 @@ function go(p, still) {
   Object.assign(view, { p, mode: 'move', step: d => go(view.p + d) }); view.prev.disabled = !p; view.next.disabled = p === n; view.g.set(p); view.moves.set(p); strips(p); ahead(p);
   history.replaceState({ ...history.state, arg: p }, '');
   const undo = !still && from === p + 1 ? R.full[p] : null;
+  const onFrom = p => btn([icon('play'), 'Play on'], () => open('play', { fen: R.game.fens[p], me: R.me, key: R.g.key }), '', 'Play on from here against the computer');
   if (!p) { view.big.set(board(R.game.fens[0], { flip: flip(), label: 'Starting position' }), undo && gliding(undo, {}, true)); view.level(R.positions[0][0], R.positions[0][0]); said('Start', null, C.openingName(R.game.tags)); return act(); }
   const i = p - 1, m = R.full[i], k = R.kinds[i], bad = isBad(k), own = m.color === R.me, ink = bad ? KINDS[k].arrow : LAST, marks = { [m.from]: ink, [m.to]: ink }, x = bad ? explain(R.game, R.positions, i, R.me) : null;
   view.big.set(board(m.after, { flip: flip(), marks, badge: [m.to, k], label: `${say(m)}. ${KINDS[k].name}` }), still ? null : undo ? gliding(undo, marks, true) : gliding(m, marks)); view.level(R.positions[i][0], R.positions[p][0]);
   const off = own && bad && i && isBad(R.kinds[i - 1]), why = off ? `Missed chance  ·  ${x.you}` : bad ? x.you : ''; // they had just slipped too
   said(say(m), pill(k), bad ? (off && why.length > 44 ? 'They slipped, and you let them off' : why) : [`Move ${m.before.split(' ')[5]}`, own ? 'You' : foe(R.g), spent(i)].filter(Boolean).join('  ·  '));
   const best = C.betterThan(R.game, R.positions, i);
-  act(...(!bad ? [((b) => { b.disabled = !best; return b; })(btn([icon('star'), 'Best move'], () => better(i), 'go fill'))] : [btn(x.missed ? 'Watch the mate' : 'Watch why', () => watch(i, x.missed)), x.best ? btn([icon('star'), 'Best move'], () => better(i), own ? '' : 'go fill') : null, x.best && own ? btn('Try it', () => attempt(i), 'go fill') : null].filter(Boolean)));
+  act(...(!bad ? [((b) => { b.disabled = !best; return b; })(btn([icon('star'), 'Best move'], () => better(i), 'go fill')), p < n ? onFrom(p) : null] : [btn(x.missed ? 'Watch the mate' : 'Watch why', () => watch(i, x.missed)), x.best ? btn([icon('star'), 'Best move'], () => better(i), own ? '' : 'go fill') : null, x.best && own ? btn('Try it', () => attempt(i), 'go fill') : null].filter(Boolean)));
 }
 // The button says which mistake is next, and ends when there are no more.
 function ahead(p) { const k = R.errors.findIndex(i => i + 1 > p), n = R.errors.length; view.skip.disabled = !n; swap(view.skip, ...(n && k < 0 ? [el('span', { textContent: 'Finish' })] : [el('span', { textContent: 'Next mistake' }), el('small', { textContent: n ? `${k + 1} of ${n}` : 'none' })])); }

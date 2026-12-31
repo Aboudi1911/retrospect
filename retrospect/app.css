@@ -4,7 +4,7 @@
   --scene:radial-gradient(70% 60% at 8% 4%,color-mix(in srgb,var(--board-dark) 52%,transparent),transparent),radial-gradient(75% 65% at 100% 35%,color-mix(in srgb,var(--accent) 55%,transparent),transparent),radial-gradient(80% 55% at 25% 100%,color-mix(in srgb,var(--board-dark) 38%,transparent),transparent),var(--field);
   --st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom)}
 html{background:var(--field);text-size-adjust:100%;-webkit-text-size-adjust:100%}
-body{margin:0;color:var(--ink);font:16px/1.35 var(--font);overscroll-behavior:none}
+html,body{overflow:hidden}body{margin:0;color:var(--ink);font:16px/1.35 var(--font);overscroll-behavior:none}
 #app{position:relative;height:100vh;height:100dvh}
 /* A phone's worth of screen, in the middle of anything larger. */
 .view{position:relative;height:100%;max-width:480px;margin:0 auto;overflow:clip;display:flex;flex-direction:column;background:var(--paper);padding:var(--st) 16px calc(12px + var(--sb))}
@@ -148,5 +148,15 @@ textarea{width:100%;height:110px;padding:12px;border-radius:11px;border:1.5px so
 .fresh .arc{animation:arc 1.1s .3s cubic-bezier(.2,.8,.2,1) both}.fresh .kind{animation:rise .6s calc(.18s + var(--i)*.045s) cubic-bezier(.3,.75,.1,1) backwards}.fresh .kind u{animation:grow .7s calc(.35s + var(--i)*.05s) cubic-bezier(.3,.75,.1,1) both;transform-origin:0 0}.fresh .kind .l u{transform-origin:100% 0}
 @keyframes out{to{opacity:0}}@keyframes in{from{opacity:0}}@keyframes rise{from{opacity:0;transform:translateY(28px)}}@keyframes drop{to{opacity:0;transform:translateY(40px)}}@keyframes grow{from{transform:scaleX(0)}}@keyframes arc{from{stroke-dasharray:0 315}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* What scrolls away under a title fades out instead of being cut. */
+.view>h1~.list{-webkit-mask-image:linear-gradient(transparent,#000 10px);mask-image:linear-gradient(transparent,#000 10px)}
+/* How you play: who you are at the board. */
+.list.style{gap:12px;padding-top:12px;padding-bottom:20px}.who-card{flex:none;display:flex;align-items:center;gap:14px;padding:18px 16px;border-radius:18px;background:var(--scene);color:var(--on-field)}.who-card>canvas{flex:none;width:84px;height:84px}.who-card b{display:block;font-size:29px;line-height:1.1}.who-card p{margin:5px 0 4px;font-size:15px;line-height:1.3}.who-card small{font-size:13px;color:var(--dim)}
+.phases{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.phases>div{position:relative;height:104px;border-radius:14px;background:var(--zone);overflow:hidden;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between}.phases u{position:absolute;inset:0;display:flex;align-items:end}.phases i{width:100%;background:color-mix(in srgb,var(--accent) 22%,transparent)}.phases .top1 i{background:color-mix(in srgb,var(--accent) 46%,transparent)}.phases b,.phases small{position:relative}.phases b{font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}.phases small{font-size:13px;font-weight:600}
+.feat{flex:none}.feat>span{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.feat b{font-size:15px;font-weight:650}.feat small{font-size:14px;color:var(--soft)}.feat .share{height:10px}
+.crew{flex:none;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;text-align:center}.crew>div{display:flex;flex-direction:column;align-items:center}.crew u{width:100%;height:56px;display:flex;align-items:end;border-radius:8px;background:var(--zone);overflow:hidden;text-decoration:none}.crew i{width:100%;background:var(--soft);opacity:.55}.crew .top1 i{background:var(--lost);opacity:1}.crew canvas{width:38px;height:38px;margin-top:4px}.crew small{font-size:13px;font-weight:650;font-variant-numeric:tabular-nums}.crew .top1 small{color:var(--lost)}
+.spark{flex:none;border-radius:14px;background:var(--zone);padding:6px 4px}.spark svg{display:block;width:100%}.list.style>.go{flex:none;margin-top:8px}
+.arrive .phases i,.arrive .crew i,.list.style .phases i,.list.style .crew i{transform-origin:0 100%;animation:rises .8s .25s var(--ease) backwards}@keyframes rises{from{transform:scaleY(0)}}
+.playing{--b:min(100vw - 32px,430px,100dvh - 212px - var(--st) - var(--sb))!important}.acts .icon{width:17px;height:17px}
 /* The scores roll into place (lib/reel.js). */
 .dial{position:relative;width:fit-content;margin:0 auto}.reel{position:absolute;inset:0 0 auto;display:flex;align-items:center;justify-content:center;font-weight:700;font-variant-numeric:normal;line-height:1;pointer-events:none}.wheel{position:relative;display:inline-grid}.wheel i{grid-area:1/1;font-style:normal;text-align:center;will-change:transform,opacity}.reel{color:var(--on-field)}.dial.rolling text{opacity:0}

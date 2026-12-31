@@ -2,8 +2,9 @@
 import { explain } from './lib/captions.js';
 import { Chess } from './lib/chess.js';
 import { isBad } from './lib/kinds.js';
+import { play } from './style.js';
 import * as store from './store.js';
-const V = 3, WORTH = { blunder: 3, mistake: 2, inaccuracy: 1 }; export const NAMES = { 3: 'blunder', 2: 'mistake', 1: 'inaccuracy' };
+const V = 4, WORTH = { blunder: 3, mistake: 2, inaccuracy: 1 }; export const NAMES = { 3: 'blunder', 2: 'mistake', 1: 'inaccuracy' };
 const GOOD = new Set(['brilliant', 'great', 'best', 'excellent', 'only']); // the answers that really punish a slip
 const WORDS = { // how each slip reads
   taken: 'You leave pieces to be taken', trade: 'You lose out in trades', threat: 'You miss their threats', fork: 'Two of your pieces get hit at once', mated: 'You let them checkmate you', mate: 'You miss checkmates', free: 'You miss free pawns and pieces', lead: 'You let winning positions slip' };
@@ -18,11 +19,11 @@ function speeds(game, kinds, me) {
   for (const [i, t] of all) { const k = t <= usual / 2 ? 'quick' : t >= usual * 2 ? 'long' : 'usual', bad = isBad(kinds[i]); out[k][0]++; if (bad) { out[k][1]++; if (k === 'quick') out.rushed.push([i + 1, t]); } } return out;
 }
 // Remembers one reviewed game.
-export function learn({ g, game, positions, me, kinds, errors }) {
+export function learn({ g, game, positions, me, kinds, errors, precision }) {
   const who = (me === 'w' ? g.white : g.black) || '', last = kinds.findLastIndex(k => k === 'book');
   const errs = errors.map(i => ({ p: i + 1, kind: slip(explain(game, positions, i, me)), worth: WORTH[kinds[i]], fen: game.fens[i], uci: game.moves[i].uci, best: positions[i][0].pv?.[0], s: { cp: positions[i][0].cp, mate: positions[i][0].mate } }));
   const chances = kinds.flatMap((k, i) => isBad(k) && game.moves[i].color !== me && kinds[i + 1] ? [{ p: i + 2, hit: GOOD.has(kinds[i + 1]) }] : []);
-  const rec = { v: V, who: who.toLowerCase(), at: g.at || Date.now(), g, errs, chances, book: Math.ceil((last + 1) / 2), pace: speeds(game, kinds, me), goal: store.get('habit:' + g.key)?.goal, moves: game.moves.length };
+  const rec = { v: V, who: who.toLowerCase(), at: g.at || Date.now(), g, errs, chances, book: Math.ceil((last + 1) / 2), pace: speeds(game, kinds, me), goal: store.get('habit:' + g.key)?.goal, moves: game.moves.length, play: play(game, positions, me, kinds, precision?.[me]) };
   store.keep('habit:', g.key, rec, 60); aim(rec);
 }
 export const knows = key => store.get('habit:' + key)?.v === V;

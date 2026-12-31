@@ -11,6 +11,6 @@ export function keep(kind, id, value, most) {
   all(kind).filter(e => e[0] !== kind + id).slice(most - 1).forEach(e => remove(e[0]));
   while (!set(kind + id, value)) { const old = all(kind).at(-1); if (!old) return; remove(old[0]); }
 }
-const KINDS = /^(user|theme|streak|today|weeks|level|seen|goal|(game|done|look|habit|drill):.+)$/;
+const KINDS = /^(user|theme|streak|today|weeks|level|seen|goal|(game|done|look|habit|drill|won):.+)$/;
 export const dump = () => Object.fromEntries(Object.keys(localStorage).filter(k => k.startsWith(PRE) && KINDS.test(k.slice(PRE.length))).map(k => [k.slice(PRE.length), get(k.slice(PRE.length))]));
 export function restore(saved) { let n = 0; for (const [k, v] of Object.entries(saved || {})) if (KINDS.test(k) && v !== null && set(k, v)) n++; return n; }

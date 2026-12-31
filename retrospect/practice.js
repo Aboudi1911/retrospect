@@ -6,9 +6,11 @@ import { say } from './lib/words.js';
 import { clockText } from './lib/times.js';
 import * as H from './habits.js';
 import * as T from './today.js';
+import * as S from './style.js';
+import { unfinished } from './play.js';
 import { swap, tell, next as onward } from './lib/swap.js';
 import * as store from './store.js';
-import { el, btn, board, path, gliding, stage, icon, sign, calm } from './draw.js';
+import { el, svg, btn, board, path, gliding, stage, icon, sign, calm, man } from './draw.js';
 const BEST = 'var(--better-move)', LAST = 'var(--last)', DARK = 'var(--reply)', low = s => s.replace(/^./, c => c.toLowerCase()), many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const down = {}; // how far down each list you were
 // `app` lends what lives in app.js: show, open, top, look, foe, when, gameCard, fetchGames, everyGame, backfill, getEngine, turn.
@@ -32,16 +34,32 @@ export function practice(app) {
     const box = el('div', { className: 'menu' }), now = app.turn() + 1; app.show('practice', 'paper', el('div', { className: 'band' }, app.top('Back', 'home'), el('h1', { className: 'serif', textContent: 'Practice' }), el('p', {})), box);
     const row = (name, text, to) => btn([el('span', { className: 'who' }, el('b', { textContent: name }), el('small', { textContent: text })), icon('caret-right')], () => app.open(to), 'way');
     const fill = () => {
-      if (app.turn() !== now) return; const list = recs(), left = T.left(user()), aim = H.goal(user()), slips = H.habits(list), c = H.chances(list), o = H.openings(app.everyGame(), g => C.openingName(C.readTags(g.pgn))), t = H.pace(list), w = T.weeks();
+      if (app.turn() !== now) return; const list = recs(), left = T.left(user()), aim = H.goal(user()), slips = H.habits(list), c = H.chances(list), o = H.openings(app.everyGame(), g => C.openingName(C.readTags(g.pgn))), t = H.pace(list), w = T.weeks(), mine = S.overview(list, c), lost = unfinished(user());
       tell(box.previousSibling.lastChild, w > 1 ? `${w} weeks in a row` : list.length ? `From ${many(list.length, 'game')} you reviewed` : 'A few minutes a day');
       swap(box, ...[btn([el('span', { className: 'who' }, el('b', { textContent: left ? 'Today’s five' : 'Done for today' }), el('small', { textContent: !left ? 'Want five more?' : left < T.FIVE ? `${left} left` : H.drills(list).length ? 'Your own mistakes first' : 'Puzzles at your level' })), icon('play')], () => { sitting = null; app.open('drill', left ? 'today' : 'more'); }, left ? 'go way' : 'way'),
         aim && btn([el('span', { className: 'who' }, el('small', { textContent: `Goal for your next ${H.RUN} games` }), el('b', { textContent: H.GOALS[aim.kind] })), pips(aim.run), icon('caret-right')], () => { sitting = null; app.open('drill', 'slip:' + aim.kind); }, 'way aim', `Goal for your next ${H.RUN} games: ${H.GOALS[aim.kind]}. Practise it`),
+        mine.need ? list.length && row('How you play', `Review ${many(mine.need, 'more game')} to see it`, 'games') : row('How you play', mine.name, 'style'), lost[0] && btn([el('span', { className: 'who' }, el('b', { textContent: 'Win it this time' }), el('small', { textContent: `You let ${many(lost.length, 'winning game')} go` })), icon('caret-right')], () => app.open('play', app.playing.one(lost[0])), 'way'),
         slips[0] && row('Common slips', slips[0].text, 'slips'), c.all > 2 && row('Missed chances', c.hit === c.all ? `You punished all ${c.all} slips` : `You let ${c.all - c.hit} of their ${c.all} slips go`, 'chances'), o[0] && row('Openings', `Most played: ${o[0].name}`, 'openings'), t && row('Time', worst(t), 'time'), !list.length && row('Pick a game to review', 'Its mistakes turn up here', 'games')].filter(Boolean));
     };
     fill(); app.fetchGames().then(all => { fill(); app.backfill(all, fill); }, () => {});
   }
 
   const slips = () => screen('slips', 'Common slips', box => { const all = H.habits(recs()); box.replaceChildren(...all.flatMap(s => [title(s.text, `${many(s.times, 'time')} in ${many(s.games, 'game')}`), change(s.kind), practise('slip:' + s.kind), ...s.all.map(e => card(e))].filter(Boolean))); });
+
+  const NAME = { p: 'Pawns', n: 'Knights', b: 'Bishops', r: 'Rooks', q: 'Queen', k: 'King' };
+  // Who you are at the board, in one screen.
+  const style = () => screen('style', 'How you play', box => {
+    const list = recs(), o = S.overview(list, H.chances(list)); if (o.need) return swap(box, none(`Review ${many(o.need, 'more game')} to see it.`));
+    const line = (name, n, of, what) => of ? el('div', { className: 'feat' }, el('span', {}, el('b', { textContent: name }), el('small', { textContent: `${n} of ${of} ${what}` })), bar([[n, 'won'], [of - n, 'rest']], `${n} of ${of}`)) : null, all = app.everyGame(), side = (me, name) => { const some = all.filter(g => g.me === me), s = { won: 0, drew: 0, lost: 0 }; if (!some.length) return null; some.forEach(g => { s[g.result === '1/2-1/2' ? 'drew' : (g.result === '1-0') === (me === 'w') ? 'won' : 'lost']++; }); return el('div', { className: 'feat' }, el('span', {}, el('b', { textContent: name }), el('small', { textContent: tally(s) })), wdl(s)); };
+    const W = 320, H2 = 74, base = Math.min(...o.marks, 60) - 4, x = i => 8 + i / Math.max(1, o.marks.length - 1) * (W - 16), y = m => 10 + (100 - m) / (100 - base) * (H2 - 20), pts = o.marks.map((m, i) => `${x(i).toFixed(1)} ${y(m).toFixed(1)}`), rates = Object.fromEntries(Object.keys(NAME).map(k => [k, o.men[k]?.[0] ? o.men[k][1] / o.men[k][0] : 0])), most = Math.max(.02, ...Object.values(rates));
+    const share = btn([icon('share'), 'Share my card'], async () => { share.disabled = true; try { await app.card(o); } finally { share.disabled = false; } }, 'go');
+    swap(box, el('div', { className: 'who-card' }, man('w' + o.man), el('div', {}, el('b', { className: 'serif', textContent: o.name }), el('p', { textContent: o.why }), el('small', { textContent: `From ${many(o.n, 'game')}` }))),
+      title(o.best ? `Best in the ${o.best.name.toLowerCase()}` : 'Each part of the game', 'How close your moves are to the best, out of 100'), el('div', { className: 'phases' }, o.parts.map(p => el('div', { className: o.best === p ? 'top1' : '' }, el('b', { textContent: p.score }), el('u', {}, el('i', { style: `height:${Math.max(6, (p.score - 50) * 2)}%` })), el('small', { textContent: p.name })))),
+      o.up || o.down ? title('When it matters') : null, line('Clearly ahead', o.closed, o.up, 'won'), line('Clearly behind', o.saved, o.down, 'saved'),
+      title(o.slippy ? `Your ${low(NAME[o.slippy])} ${/[qk]/.test(o.slippy) ? 'slips' : 'slip'} most` : 'Your pieces', 'How often a move with each one goes wrong'), el('div', { className: 'crew' }, Object.keys(NAME).map(k => el('div', { className: k === o.slippy ? 'top1' : '' }, el('u', {}, el('i', { style: `height:${rates[k] / most * 100}%` })), man((all[0]?.me === 'b' ? 'b' : 'w') + k), el('small', { textContent: `${Math.round(rates[k] * 100)}%` })))),
+      o.marks.length > 2 ? title(`Accuracy ${o.avg}`, `Your last ${o.marks.length} reviewed games, oldest first`) : null, o.marks.length > 2 ? el('div', { className: 'spark' }, svg('svg', { viewBox: `0 0 ${W} ${H2}`, role: 'img', 'aria-label': `Accuracy: ${o.marks.join(', ')}` }, svg('path', { d: `M${pts.join('L')}`, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }), ...o.marks.map((m, i) => svg('circle', { cx: x(i), cy: y(m), r: i === o.marks.length - 1 ? 5 : 3, fill: 'var(--accent)' })))) : null,
+      all.length ? title('Each colour', 'Every game in your list') : null, side('w', 'White'), side('b', 'Black'), share);
+  });
 
   const bar = (parts, label) => el('div', { className: 'share', role: 'img', 'aria-label': label }, parts.filter(p => p[0]).map(([n, cls]) => el('i', { className: cls, style: `flex:${n}` })));
   const chances = () => screen('chances', 'Missed chances', box => {
@@ -72,7 +90,7 @@ export function practice(app) {
     src ||= 'today'; const was = sitting?.src === src ? sitting : null, home = /^game:/.test(src) ? ['Results', 'results'] : ['Practice', 'practice']; sitting = null; if (!user() && !text) return app.open('home', null, true);
     const count = el('span', { className: 'of' }), head = el('div', { className: 'head' }), note = el('div', { className: 'note', role: 'status' }), acts = el('div', { className: 'acts' }), hold = el('div', { className: 'hold' }), dots = el('div', { className: 'dots', 'aria-hidden': 'true' });
     const bar = app.top(...(text ? ['Retrospect', 'home'] : home), false); bar.append(count); app.show('drill', 'paper', bar, dots, head, note, hold, acts); const now = app.turn(), gone = () => app.turn() !== now;
-    const said = (t, text, right) => { swap(head, el('h1', { textContent: t }), right); swap(note, el('span', { textContent: text })); }, act = (...b) => swap(acts, ...b);
+    const said = (t, text, right) => { swap(head, el('h1', { textContent: t }), right); swap(note, el('span', { textContent: text })); }, act = (...b) => b.some(Boolean) ? swap(acts, ...b) : [...acts.children].forEach(n => { n.disabled = true; });
     let queue, marks; if (was) ({ queue, marks } = was); else {
       if (text) { const e = await T.dare(text); queue = e ? [e] : []; marks = []; } else ({ items: queue, marks } = await T.set(src, user(), recs(), app.rating())); if (gone()) return;
     }
@@ -112,5 +130,5 @@ export function practice(app) {
     }
     next();
   }
-  return { practice: menu, slips, chances, openings, opening, time, drill, dare };
+  return { style, practice: menu, slips, chances, openings, opening, time, drill, dare };
 }
