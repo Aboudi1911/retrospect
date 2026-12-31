@@ -92,6 +92,8 @@ textarea{width:100%;height:110px;padding:12px;border-radius:11px;border:1.5px so
 /* The move that decided the game. It takes its room from the graph and the rows. */
 .turned{flex:none;display:flex;align-items:center;gap:11px;width:100%;min-height:54px;margin-top:12px;padding:6px 12px 6px 10px;text-align:left;line-height:1.25}.turned>span{flex:1;min-width:0}.turned small{display:block;font-size:12px;font-weight:550;color:var(--soft)}.turned b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.turned>.label{flex:none;width:24px;height:24px}.turned>.icon{flex:none;color:var(--soft)}
 .results:has(.turned){--g:clamp(50px,calc(26dvh - 109px),120px)}.results:has(.turned) .kind{height:clamp(20px,calc(8dvh - 28px),30px)}.results:has(.turned) .kinds:not(.open) .extra{height:0}.fresh .turned{animation:rise .6s .12s cubic-bezier(.3,.75,.1,1) backwards}
+/* Every time a slip happened. */
+.slips h1{margin:4px 0 0}.list.slips{padding-top:6px}.slips h2{flex:none;font-size:17px;margin-top:10px}.slips h2 small{display:block;font-size:13px;font-weight:550;color:var(--soft)}.slips .list>p{margin:auto 0;text-align:center}.slip.game{min-height:80px;padding-left:8px!important}.slip.game::before{display:none}.slip .board{width:64px}.slip .who b{font-size:16px;white-space:normal;line-height:1.25}.slip>.label{flex:none;width:24px;height:24px}
 /* A phone on its side: the board on the left, the rest beside it. */
 @media(orientation:landscape) and (max-height:500px){
   .view{max-width:none;overflow-y:auto;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}

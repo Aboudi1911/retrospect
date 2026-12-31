@@ -14,7 +14,7 @@ import { el, svg, btn, man, board, path, gliding, stage, ring, icon, sign, calm 
 import { opening } from './opening.js';
 import { change, unfold } from './morph.js';
 import * as flow from './flow.js';
-import { learn, knows, habit } from './habits.js';
+import { learn, knows, habits } from './habits.js';
 
 const app = document.getElementById('app'), BEST = 'var(--better-move)', LAST = 'var(--last)', DARK = 'var(--reply)';
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }, WORD = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen' };
@@ -24,7 +24,7 @@ let games = null; // your list, once it has been fetched
 let turn = 0; // goes up whenever the screen changes, so slower work for an older one can tell it is out of date
 
 // ---------- Moving between screens. The phone's own Back works too. ----------
-const SCREENS = { home, games: list, paste, results, review, settings };
+const SCREENS = { home, slips, games: list, paste, results, review, settings };
 function show(name, cls, ...kids) {
   turn++; clearInterval(player); shut(); const old = app.lastElementChild, now = el('div', { className: `view ${name} ${cls}` }, ...kids), pair = old && (now.matches('.games') ? old.matches('.home') : now.matches('.home') && old.matches('.games'));
   let moved = false; if (pair) { flow.leave(); moved = change(app, old, now); } else { change.stop(); flow.pass(app, old, now); } tint(now); return moved;
@@ -56,11 +56,9 @@ function home(trouble) {
     } }, el('label', { htmlFor: 'user', textContent: 'Your Chess.com username' }), input, send, btn([clip(), 'Paste a game'], () => open('paste'), 'shade'), said);
     return show('home', 'dark', art(), brand, form);
   }
-  const slot = el('div', {}, el('div', { className: 'latest ghost' })), now = turn + 1, slip = habit(user);
-  // The latest time it happened, straight on the board.
-  const see = async () => { let all = []; try { all = await fetchGames(); } catch {} if (turn !== now) return; const g = all.find(g => g.key === slip.key); if (g) look(g, slip.p); else { said.textContent = 'That game is no longer in your list.'; } }, said = slip && el('em', { textContent: `Most common slip  ·  ${slip.times} times in ${slip.games} games` });
+  const slot = el('div', {}, el('div', { className: 'latest ghost' })), now = turn + 1, slip = habits(user)[0];
   show('home', 'dark', art(), el('div', { className: 'brand' }, ...brand.childNodes), el('div', { className: 'me' }, el('b', { textContent: user }), btn('Change', () => home({ change: true }), 'plain')), slot,
-    el('div', { className: 'pair' }, btn('All my games', () => open('games'), 'shade'), btn([clip(), 'Paste'], () => open('paste'), 'shade', 'Paste a game')), slip ? btn([el('span', { className: 'who' }, said, el('b', { textContent: slip.text })), icon('caret-right')], see, 'shade habit') : null);
+    el('div', { className: 'pair' }, btn('All my games', () => open('games'), 'shade'), btn([clip(), 'Paste'], () => open('paste'), 'shade', 'Paste a game')), slip ? btn([el('span', { className: 'who' }, el('em', { textContent: `Most common slip  ·  ${slip.times} times in ${slip.games} games` }), el('b', { textContent: slip.text })), icon('caret-right')], () => open('slips'), 'shade habit') : null);
   fetchGames().then(all => {
     backfill(all); if (turn !== now) return; const g = all[0]; if (!g) return slot.replaceChildren(el('p', { className: 'quiet', style: 'height:108px;display:grid;place-items:center', textContent: 'No finished games yet.' }));
     const [word] = outcome(g), b = btn([thumb(g), el('span', { className: 'who' }, el('em', { className: outcome(g)[1], textContent: `Latest game: ${word.toLowerCase()}` }), el('b', { textContent: foe(g) }), el('small', { textContent: [pace(g), when(g.at)].filter(Boolean).join('  ·  ') })), el('span', { className: 'act', textContent: 'Review' })], () => look(g), `latest ${outcome(g)[1] || 'drew'}`); b.dataset.key = g.key; slot.replaceChildren(b);
@@ -107,6 +105,19 @@ function list() {
   }, e => { if (turn === now) box.replaceChildren(el('div', { className: 'middle' }, el('h1', { textContent: e.paused ? 'You have a Daily game running' : 'That did not work' }), el('p', { className: 'quiet', textContent: e.message }), btn('Try again', list, 'go'))); });
 }
 
+// ---------- Your slips ----------
+// Every time each one happened. A tap opens the board at that move.
+const HOW_BAD = { 3: 'blunder', 2: 'mistake', 1: 'inaccuracy' };
+function slips() {
+  const user = store.get('user'), box = el('div', { className: 'list slips' }), now = turn + 1, read = new Map(); if (!user) return open('home', null, true);
+  const card = ({ g, p, worth }) => { let game = read.get(g.key); if (!game) read.set(g.key, game = C.loadGame(g.pgn)); const m = new Chess(game.fens[p - 1]).move(game.moves[p - 1].san), k = HOW_BAD[worth];
+    return btn([board(m.after, { flip: g.me === 'b', letters: false, marks: { [m.from]: KINDS[k].arrow, [m.to]: KINDS[k].arrow }, label: 'After the move' }), el('span', { className: 'who' }, el('b', { textContent: say(m) }), el('small', { textContent: [foe(g), when(g.at)].filter(Boolean).join('  ·  ') })), sign(k), icon('caret-right')], () => look(g, p), 'game slip'); };
+  const fill = () => box.replaceChildren(...habits(user).flatMap(s => [el('h2', {}, s.text, el('small', { textContent: `${s.times} times in ${s.games} games` })), ...s.all.map(card)]));
+  show('slips', 'paper', top('Back', 'home'), el('h1', { textContent: 'Your slips' }), box);
+  fetchGames().then(fill, e => { if (e.paused) box.replaceChildren(el('p', { className: 'quiet', textContent: e.message })); else fill(); }).then(() => { if (turn === now) { box.scrollTop = slid; box.onscroll = () => { slid = box.scrollTop; }; } });
+}
+let slid = 0, via = false; // how far down the slips you were, and whether the review was opened from there
+
 // ---------- Paste a game ----------
 function paste() {
   const area = el('textarea', { spellcheck: false, placeholder: 'Paste here' }), said = el('p', { className: 'problem', role: 'status' }), file = el('input', { type: 'file', hidden: true, onchange: async () => { const f = file.files[0]; if (f) take(await f.text()); } });
@@ -151,7 +162,8 @@ function getEngine() {
   })().catch(e => { engine = null; throw e; });
 }
 let last = Promise.resolve(); // one analysis at a time: a new one waits until the one before has stopped
-function look(g, p) { // `p` opens a move at once, when the game has been reviewed
+function look(g, p) { // `p` opens that move in place of the results
+  via = !!p;
   let game; try { game = C.loadGame(g.pgn); } catch (e) { return problem('That did not work', /^This is a|^There are no/.test(e.message) ? e.message : 'This game could not be read.', btn('Back', () => back('games'), 'go')); }
   if (!G.hasEnded(game.tags)) return problem('This game is not over', 'Come back when it has finished.');
   const full = game.moves.map((m, i) => new Chess(game.fens[i]).move(m.san)); flow.load(g.key, full, game.fens[0], g.me === 'b');
@@ -170,7 +182,7 @@ function look(g, p) { // `p` opens a move at once, when the game has been review
       const e = await getEngine(), at = new Map(game.fens.map((f, i) => [f, i])); if (stopped()) return; title.textContent = 'Analysing';
       const watched = { search: async (fen, ...rest) => { const r = await e.search(fen, ...rest); if (r[0]) { seen[at.get(fen)] = r[0]; } return r; } };
       const positions = await analyse(game, watched, C.DEPTHS.standard, (i, all, again) => { if (again) { title.textContent = 'Double-checking'; fill.style.width = 90 + i / all * 10 + '%'; count.textContent = ''; } else { reached(i - 1); fill.style.width = i / all * 90 + '%'; count.textContent = `${i} of ${all}`; } }, stopped);
-      if (!positions || stopped()) return; store.keep('look:', key.slice(5), { positions, at: Date.now() }, 40); ready(g, game, positions); open('results', null, true);
+      if (!positions || stopped()) return; store.keep('look:', key.slice(5), { positions, at: Date.now() }, 40); ready(g, game, positions); p ? open('review', p, true) : open('results', null, true);
     } catch (e) { if (!stopped()) { problem('That did not work', e.message, btn('Try again', () => { history.back(); setTimeout(() => look(g), 60); }, 'go')); } }
     finally { document.removeEventListener('visibilitychange', stay); lock?.release().catch(() => {}); }
   });
@@ -191,6 +203,7 @@ function turned() {
 }
 const MAIN = ['brilliant', 'great', 'best', 'good', 'inaccuracy', 'mistake', 'blunder'];
 function results() {
+  via = false;
   const fresh = !app.lastElementChild?.matches('.review'); // the scores count up once, not each time you come back to them
   const them = flip() ? 'w' : 'b', count = (k, c) => R.kinds.filter((x, i) => x === k && R.game.moves[i].color === c).length, most = Math.max(1, ...Object.keys(KINDS).flatMap(k => [count(k, 'w'), count(k, 'b')])), [word] = outcome(R.g);
   const speed = c => { const all = R.game.spent.filter((t, i) => t !== null && R.game.moves[i].color === c); if (!all.length) return ''; const t = all.reduce((a, b) => a + b, 0) / all.length; return t < 60 ? `${t < 1 ? t.toFixed(1) : Math.round(t)}s/move` : `${t < 3600 ? clockText(t) : Math.round(t / 3600) + 'h'}/move`; };
@@ -230,7 +243,7 @@ function review(p) {
   const foeRow = row(flip() ? 'w' : 'b'), youRow = row(R.me), moves = moveList(go);
   view = { p: null, mode: 'move', big, head, note, acts, g, prev, next, skip, moves, level(a, b) { const x = mine(a) * 100, y = mine(b) * 100, low = Math.min(x, y); was.style.height = low + '%'; diff.style.bottom = low + '%'; diff.style.height = Math.abs(x - y) + '%'; diff.className = y > x ? 'up' : 'down'; this.score.textContent = score(b); level.setAttribute('aria-label', `Who is winning: ${score(b)}. Your share is at the bottom.`); }, score: el('span', { className: 'score' }), foeRow, youRow };
   swipes(big);
-  show('review', 'paper', top('Results', 'results'), foeRow, el('div', { className: 'row' }, level, big), youRow, el('div', { className: 'about' }, head, note, acts), moves, g, el('div', { className: 'steer' }, prev, next, skip));
+  show('review', 'paper', top(via ? 'Back' : 'Results', via ? 'slips' : 'results'), foeRow, el('div', { className: 'row' }, level, big), youRow, el('div', { className: 'about' }, head, note, acts), moves, g, el('div', { className: 'steer' }, prev, next, skip));
   go(p ?? 0, true);
 }
 // What each side has taken by move p, and who is ahead.
@@ -258,7 +271,7 @@ function go(p, still) {
 function ahead(p) { const k = R.errors.findIndex(i => i + 1 > p), n = R.errors.length; view.skip.disabled = !n; view.skip.replaceChildren(...(n && k < 0 ? ['Finish'] : ['Next mistake', el('small', { textContent: n ? `${k + 1} of ${n}` : 'none' })])); }
 function finish() {
   const n = R.errors.length, p = view.p; if (view.mode !== 'move') { view.p = null; go(p, true); } view.mode = 'done'; view.step = d => go(p + d); view.skip.disabled = true;
-  said(n === 1 ? 'That was your mistake' : 'That was your last mistake', el('span', { className: 'pill' }, icon('check-fat')), n === 1 ? 'Only one in this game' : `${n} in this game`); act(btn('Start again', () => go(R.errors[0] + 1)), btn('Results', () => back('results'), 'go fill'));
+  said(n === 1 ? 'That was your mistake' : 'That was your last mistake', el('span', { className: 'pill' }, icon('check-fat')), n === 1 ? 'Only one in this game' : `${n} in this game`); act(btn('Start again', () => go(R.errors[0] + 1)), via ? btn('Results', () => open('results'), 'go fill') : btn('Results', () => back('results'), 'go fill'));
 }
 // Swipe the board to step through the moves: left for the next one, right for the one before.
 function swipes(big) {

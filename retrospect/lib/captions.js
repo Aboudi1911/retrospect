@@ -1,6 +1,7 @@
 // Short captions worked out from the engine's lines with fixed rules. No AI, no network.
 import { Chess } from './chess.js';
 import { sanLine, whiteChance } from './core.js';
+import { say } from './words.js';
 const V = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 }, NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 const chance = (s, c) => c === 'w' ? whiteChance(s) : 1 - whiteChance(s);
 
@@ -45,7 +46,7 @@ export function explain(game, positions, i, player = game.moves[i].color) {
   else if (won && goodNet > -(badNet ?? 0)) you = won === 'x' ? `${I} miss free pieces` : won === 'p' ? `${I} miss a free pawn` : `${I} miss ${other} ${NAME[won]}`;
   else if (lost) you = lost === 'x' ? `${I} lose more than ${I === 'You' ? 'you' : 'they'} win` : lost === 'p' ? `${I} lose a pawn` : `${I} lose ${my} ${NAME[lost]}`;
   else if (fork.length > 1) you = yours ? 'Two of your pieces get hit' : 'You can hit two pieces';
-  else you = chance(best, me) > .65 && chance(next, me) < .6 ? `${I} give up the lead` : chance(best, me) > .4 && chance(next, me) < .4 ? `${I} fall behind` : `${I} end up worse off`;
+  else you = chance(best, me) > .65 && chance(next, me) < .6 ? `${I} give up the lead` : chance(best, me) > .4 && chance(next, me) < .4 ? `${I} fall behind` : reply[0] && !(m.captured && reply[0].to === m.to) ? `${yours ? 'You allow' : 'You can play'} ${say(reply[0]).replace(/^./, c => c.toLowerCase())}` : `${I} end up worse off`; // nothing is won or lost, so it names the answer that makes the move bad
   if (fork.length > 1) hot = fork; else hot = bad.moves.slice(1, 4).filter(x => x.color === foe && x.captured).map(x => x.to);
   const g = good[0];
   if (forMe(best)) better = Math.abs(best.mate) === 1 ? 'Checkmate' : `Checkmate in ${Math.abs(best.mate)}`;
