@@ -10,8 +10,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Retrospect">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<!-- Only this site's own files run, and the only place it talks to is Chess.com's public game list. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.chess.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<!-- Only this site's own files run, plus Cloudflare's cookie-free visit counter. Your username only goes to Chess.com's public game list, and your games go nowhere. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com/beacon.min.js; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.chess.com https://cloudflareinsights.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="icons/48.png">
 <link rel="apple-touch-icon" href="icons/touch.png">
 <link rel="manifest" href="app.webmanifest">
@@ -24,5 +24,6 @@
 <div id="sprite" hidden></div>
 <noscript>Retrospect needs JavaScript.</noscript>
 <script type="module" src="app.js"></script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"0e7a9acc5bee4de6ab75116899e3f170","spa":false}'></script>
 </body>
 </html>

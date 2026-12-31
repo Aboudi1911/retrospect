@@ -1,6 +1,10 @@
 {
-  // Lets Cloudflare publish this folder as it is.
+  // Lets Cloudflare publish this folder as it is. The Worker only runs for addresses that are not files: /api/count and /stats.
   "name": "aboudirazzouk",
+  "main": "worker/index.js",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./" }
+  "assets": { "directory": "./", "binding": "ASSETS" },
+  "d1_databases": [{ "binding": "DB", "database_name": "portfolio-counts", "database_id": "c2af913d-6307-4dfa-bd5f-57ee68b6e1dc" }],
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }]
+  // The key for /stats is a secret named STATS_KEY, kept in Cloudflare.
 }
