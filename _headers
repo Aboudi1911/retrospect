@@ -1,3 +1,15 @@
+# Sent with every page and file. Other sites can't put this one in a frame, and browsers don't guess file types.
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy: frame-ancestors 'none'
+
+# The front page runs only its own script and Cloudflare's visit counter. Retrospect's page has its own list like this one inside it.
+/
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://static.cloudflareinsights.com/beacon.min.js; connect-src 'self' https://cloudflareinsights.com; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'
+
 # The chess engine is large and hardly ever changes, so phones keep it for a week.
 /retrospect/engine/*
   Cache-Control: public, max-age=604800
