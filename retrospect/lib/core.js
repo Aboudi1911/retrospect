@@ -226,3 +226,5 @@ export function keepGrounded(text, game, positions, i, extra = []) {
   });
   return { text: kept.join('').trim(), dropped };
 }
+// The best move in the place of move i, or null when that is what was played.
+export function betterThan(game, positions, i) { const m = game.moves[i], best = positions[i][0]?.pv?.[0]; return best && best !== m.uci ? sanLine(game.fens[i], [best], 1)[0] || null : null; }

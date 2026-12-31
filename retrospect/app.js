@@ -230,7 +230,8 @@ function go(p, still) {
   const i = p - 1, m = R.full[i], k = R.kinds[i], bad = isBad(k), own = m.color === R.me, ink = bad ? KINDS[k].arrow : LAST, marks = { [m.from]: ink, [m.to]: ink }, x = bad ? explain(R.game, R.positions, i, R.me) : null;
   view.big.set(board(m.after, { flip: flip(), marks, badge: [m.to, k], label: `${say(m)}. ${KINDS[k].name}` }), still ? null : undo ? gliding(undo, marks, true) : gliding(m, marks)); view.level(R.positions[i][0], R.positions[p][0]);
   said(say(m), pill(k), bad ? x.you : [`Move ${m.before.split(' ')[5]}`, own ? 'You' : foe(R.g), spent(i)].filter(Boolean).join('  ·  '), bad && own && x.best ? btn('Try it', () => attempt(i), 'plain') : null);
-  act(...(bad ? [btn(x.missed ? 'Watch the mate' : 'Watch why', () => watch(i, x.missed)), x.best ? btn(own ? 'What you could have played' : 'What they could have played', () => better(i), 'go fill') : null].filter(Boolean) : []));
+  const best = C.betterThan(R.game, R.positions, i);
+  act(...(!bad ? [((b) => { b.disabled = !best; return b; })(btn([icon('star'), 'Best move'], () => better(i), 'go fill'))] : [btn(x.missed ? 'Watch the mate' : 'Watch why', () => watch(i, x.missed)), x.best ? btn(own ? 'What you could have played' : 'What they could have played', () => better(i), 'go fill') : null].filter(Boolean)));
 }
 const backToMove = i => btn(R.full[i].color === R.me ? 'Back to your move' : 'Back to their move', () => leave(i), 'go fill');
 const leave = i => { view.p = null; go(i + 1, true); };
@@ -272,7 +273,7 @@ function attempt(i) {
 // Every move, on screens tall enough for it. Only the moves that mattered carry a label.
 const MATTERED = new Set(['brilliant', 'great', 'mistake', 'blunder']);
 function moveList(onMove) {
-  const box = el('div', { className: 'moves', role: 'group' }), cells = []; box.setAttribute('aria-label', 'Moves'); let row; if (!matchMedia('(min-height:760px)').matches) { box.set = () => {}; return box; }
+  const box = el('div', { className: 'moves', role: 'group' }), cells = []; box.setAttribute('aria-label', 'Moves'); let row;
   R.full.forEach((m, i) => { if (m.color === 'w' || !row) { row = el('div', { className: 'turn' }, el('small', { textContent: m.before.split(' ')[5] }), m.color === 'b' ? el('span') : null); box.append(row); } const k = R.kinds[i], c = btn([man(m.color + m.piece), m.san.startsWith('O-O') ? 'Castle' : `${m.captured ? 'takes ' : ''}${m.to}`, spent(i) ? el('time', { textContent: spent(i) }) : null, MATTERED.has(k) ? sign(k) : null].filter(Boolean), () => onMove(i + 1), '', `${say(m)}. ${KINDS[k].name}`); row.append(c); cells.push(c); });
   box.set = p => { cells.forEach((c, i) => i === p - 1 ? c.setAttribute('aria-current', 'true') : c.removeAttribute('aria-current')); const at = cells[p - 1]?.closest('.turn'); if (!at) { box.scrollTop = 0; return; } const see = () => { if (at.offsetTop < box.scrollTop + 10 || at.offsetTop + 44 > box.scrollTop + box.clientHeight - 10) box.scrollTop = at.offsetTop - (box.clientHeight - 44) / 2; }; box.clientHeight ? see() : requestAnimationFrame(see); }; return box;
 }
