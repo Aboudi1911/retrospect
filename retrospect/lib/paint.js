@@ -62,7 +62,10 @@ function piece(id, scale, size, tint) {
   ink(shapes, body, rim, white ? 5 : Math.min(3.8, Math.max(2.8, .9 / k))); ink(all('line'), null, rim, white ? 4.5 : 3.4);
   pieces.set(key, c); return c;
 }
-const watch = new ResizeObserver(list => { for (const { target: c, devicePixelContentBoxSize: [b] } of list) { c.size = [b.inlineSize, b.blockSize]; c.paint(); } if (list.some(e => e.target.matches('.logo'))) snap(); });
+// Safari can't tell a picture's size in the screen's own pixels, and refuses to be asked, so there it is worked out.
+const sized = (list, size) => { for (const e of list) { e.target.size = size(e); e.target.paint(); } if (list.some(e => e.target.matches('.logo'))) snap(); };
+let watch, box = 'device-pixel-content-box'; try { watch = new ResizeObserver(list => sized(list, ({ devicePixelContentBoxSize: [b] }) => [b.inlineSize, b.blockSize])); watch.observe(document.documentElement, { box }); watch.unobserve(document.documentElement); }
+catch { box = 'content-box'; watch = new ResizeObserver(list => sized(list, ({ contentRect: r }) => [r.width, r.height].map(v => Math.round(v * devicePixelRatio)))); }
 export function crisp(svg) {
   const [c, g] = sheet(0, 0), [left, top, w, h] = svg.getAttribute('viewBox').split(' ').map(Number);
   c.className = `${svg.getAttribute('class') || ''} crisp`.trim(); c.style.aspectRatio = `${w}/${h}`; for (const a of ['role', 'aria-label', 'aria-hidden']) if (svg.hasAttribute(a)) c.setAttribute(a, svg.getAttribute(a));
@@ -71,7 +74,7 @@ export function crisp(svg) {
     const tint = v => { const name = /^var\((--[\w-]+)\)$/.exec(v)?.[1]; return name ? css.getPropertyValue(name).trim() : v; }; tint.font = css.fontFamily;
     c.width = W; c.height = H; g.scale(W / w, H / h); g.translate(-left, -top); for (const k of svg.children) draw(g, k, {}, tint);
   };
-  watch.observe(c, { box: 'device-pixel-content-box' }); return c;
+  watch.observe(c, { box }); return c;
 }
 // On a screen zoomed to, say, 125%, a picture can start between two pixels, and the browser then blurs it. This starts each logo on a
 // whole one, by moving its padding by less than a pixel.
