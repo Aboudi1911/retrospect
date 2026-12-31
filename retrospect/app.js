@@ -63,7 +63,7 @@ function home(trouble) {
   fetchGames().then(all => {
     backfill(all); if (turn !== now) return; const g = all[0]; if (!g) return slot.replaceChildren(el('p', { className: 'quiet', style: 'height:108px;display:grid;place-items:center', textContent: 'No finished games yet.' }));
     const [word] = outcome(g), b = btn([thumb(g), el('span', { className: 'who' }, el('em', { className: outcome(g)[1], textContent: `Latest game: ${word.toLowerCase()}` }), el('b', { textContent: foe(g) }), el('small', { textContent: [pace(g), when(g.at)].filter(Boolean).join('  ·  ') })), el('span', { className: 'act', textContent: 'Review' })], () => look(g), `latest ${outcome(g)[1] || 'drew'}`); b.dataset.key = g.key; slot.replaceChildren(b);
-  }, e => { if (turn === now) slot.replaceChildren(btn([el('span', { className: 'who' }, el('b', { textContent: e.paused ? 'Daily game running' : 'Could not get your games' }), el('small', { textContent: e.message })), el('span', { className: 'act', textContent: 'Try again' })], () => home(), 'latest')); });
+  }, e => { if (turn === now) slot.replaceChildren(btn([el('span', { className: 'who' }, el('b', { textContent: e.paused ? 'Daily game running' : 'Could not get your games' }), el('small', { textContent: e.message })), el('span', { className: 'act', textContent: 'Try again' })], () => home(), 'latest trouble')); });
 }
 
 // Games reviewed before this was kept are read once more, quietly, one at a time.

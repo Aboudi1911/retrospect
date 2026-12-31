@@ -16,7 +16,7 @@ export function practice(app) {
   function screen(name, title, build, ...head) {
     if (!user()) return app.open('home', null, true);
     const box = el('div', { className: 'list ' + name }), now = app.turn() + 1; app.show(name, 'paper', app.top('Back', 'practice'), el('h1', { textContent: title }), ...head, box);
-    app.fetchGames().then(() => build(box), e => e.paused ? box.replaceChildren(el('p', { className: 'quiet', textContent: e.message })) : build(box)).then(() => { if (app.turn() === now) { box.scrollTop = down[title] || 0; box.onscroll = () => { down[title] = box.scrollTop; }; } });
+    app.fetchGames().then(() => build(box), e => e.paused ? box.replaceChildren(el('p', { className: 'quiet', textContent: `You have a Daily game running. ${e.message}` })) : build(box)).then(() => { if (app.turn() === now) { box.scrollTop = down[title] || 0; box.onscroll = () => { down[title] = box.scrollTop; }; } });
   }
   const recs = () => H.records(user()), title = (text, small) => el('h2', {}, text, small ? el('small', { textContent: small }) : null);
   const card = (e, more) => { const m = H.played(e.fen, e.uci), k = H.NAMES[e.worth]; return btn([board(m.after, { flip: e.g.me === 'b', letters: false, marks: { [m.from]: KINDS[k].arrow, [m.to]: KINDS[k].arrow }, label: 'After the move' }), el('span', { className: 'who' }, el('b', { textContent: say(m) }), el('small', { textContent: [app.foe(e.g), more || app.when(e.g.at).split(',')[0]].filter(Boolean).join('  ·  ') })), sign(k), icon('caret-right')], () => app.look(e.g, e.p), 'game slip'); };
@@ -32,7 +32,7 @@ export function practice(app) {
       box.replaceChildren(...[btn([el('span', { className: 'who' }, el('b', { textContent: list.length ? 'Fix your mistakes' : 'Pick a game' }), el('small', { textContent: due ? `${many(due, 'position')} ready` : list.length ? 'All done for now' : 'Its mistakes turn up here' })), icon('play')], () => { sitting = null; app.open(list.length ? 'drill' : 'games'); }, 'go way'),
         slips[0] && row('Common slips', slips[0].text, 'slips'), c.all > 2 && row('Missed chances', c.hit === c.all ? `You punished all ${c.all} slips` : `You let ${c.all - c.hit} of their ${c.all} slips go`, 'chances'), o[0] && row('Openings', `Most played: ${o[0].name}`, 'openings'), t && row('Time', worst(t), 'time')].filter(Boolean)); box.firstChild.disabled = list.length > 0 && !due;
     };
-    app.fetchGames().then(all => { fill(); app.backfill(all, fill); }, e => { if (app.turn() === now) e.paused ? box.replaceChildren(none(e.message)) : fill(); });
+    app.fetchGames().then(all => { fill(); app.backfill(all, fill); }, e => { if (app.turn() === now) e.paused ? box.replaceChildren(none(`You have a Daily game running. ${e.message}`)) : fill(); });
   }
 
   const slips = () => screen('slips', 'Common slips', box => { const all = H.habits(recs()); box.replaceChildren(...all.flatMap(s => [title(s.text, `${many(s.times, 'time')} in ${many(s.games, 'game')}`), ...s.all.map(e => card(e))])); });
