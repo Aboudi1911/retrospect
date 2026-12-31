@@ -5,41 +5,46 @@ import { KINDS } from './lib/kinds.js';
 import { say } from './lib/words.js';
 import { clockText } from './lib/times.js';
 import * as H from './habits.js';
+import * as T from './today.js';
 import * as store from './store.js';
-import { el, btn, board, path, gliding, stage, icon, sign } from './draw.js';
+import { el, btn, board, path, gliding, stage, icon, sign, calm } from './draw.js';
 const BEST = 'var(--better-move)', LAST = 'var(--last)', DARK = 'var(--reply)', low = s => s.replace(/^./, c => c.toLowerCase()), many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const down = {}; // how far down each list you were
 // `app` lends what lives in app.js: show, open, top, look, foe, when, gameCard, fetchGames, everyGame, backfill, getEngine, turn.
 export function practice(app) {
   const user = () => store.get('user');
-  // Fills a list once it is known that no Daily game is running, and goes back to where you were in it.
+  // Fills a list once your games are here, and goes back to where you were in it.
   function screen(name, title, build, ...head) {
     if (!user()) return app.open('home', null, true);
     const box = el('div', { className: 'list ' + name }), now = app.turn() + 1; app.show(name, 'paper', app.top('Back', 'practice'), el('h1', { textContent: title }), ...head, box);
-    app.fetchGames().then(() => build(box), e => e.paused ? box.replaceChildren(el('p', { className: 'quiet', textContent: `You have a Daily game running. ${e.message}` })) : build(box)).then(() => { if (app.turn() === now) { box.scrollTop = down[title] || 0; box.onscroll = () => { down[title] = box.scrollTop; }; } });
+    app.fetchGames().catch(() => {}).then(() => build(box)).then(() => { if (app.turn() === now) { box.scrollTop = down[title] || 0; box.onscroll = () => { down[title] = box.scrollTop; }; } });
   }
   const recs = () => H.records(user()), title = (text, small) => el('h2', {}, text, small ? el('small', { textContent: small }) : null);
   const card = (e, more) => { const m = H.played(e.fen, e.uci), k = H.NAMES[e.worth]; return btn([board(m.after, { flip: e.g.me === 'b', letters: false, marks: { [m.from]: KINDS[k].arrow, [m.to]: KINDS[k].arrow }, label: 'After the move' }), el('span', { className: 'who' }, el('b', { textContent: say(m) }), el('small', { textContent: [app.foe(e.g), more || app.when(e.g.at).split(',')[0]].filter(Boolean).join('  ·  ') })), sign(k), icon('caret-right')], () => app.look(e.g, e.p), 'game slip'); };
   const none = text => el('p', { className: 'quiet none', textContent: text });
+
+  const practise = (src, text = 'Practise these') => btn([text, icon('play')], () => { sitting = null; app.open('drill', src); }, 'start');
+  const change = (kind, bars) => { const t = H.trend(recs(), kind); if (!t || !t.now && !t.before) return null; const most = Math.max(t.now, t.before), row = (text, n, cls) => el('div', {}, el('small', { textContent: `${text}: ${many(n, 'time')}` }), el('u', {}, el('i', { className: cls, style: `width:${n / most * 100}%` }))); return el('div', { className: 'trend' }, row(`The ${t.n} games before`, t.before, 'was'), row(`Latest ${t.n} games`, t.now, '')); };
 
   function menu() {
     if (!user()) return app.open('home', null, true);
     const box = el('div', { className: 'menu' }), now = app.turn() + 1; app.show('practice', 'paper', el('div', { className: 'band' }, app.top('Back', 'home'), el('h1', { className: 'serif', textContent: 'Practice' }), el('p', {})), box);
     const row = (name, text, to) => btn([el('span', { className: 'who' }, el('b', { textContent: name }), el('small', { textContent: text })), icon('caret-right')], () => app.open(to), 'way');
     const fill = () => {
-      if (app.turn() !== now) return; const list = recs(), due = H.drills(list).length, slips = H.habits(list), c = H.chances(list), o = H.openings(app.everyGame(), g => C.openingName(C.readTags(g.pgn))), t = H.pace(list);
-      box.previousSibling.lastChild.textContent = list.length ? `From ${many(list.length, 'game')} you reviewed` : 'Review a game to get started';
-      box.replaceChildren(...[btn([el('span', { className: 'who' }, el('b', { textContent: list.length ? 'Fix your mistakes' : 'Pick a game' }), el('small', { textContent: due ? `${many(due, 'position')} ready` : list.length ? 'All done for now' : 'Its mistakes turn up here' })), icon('play')], () => { sitting = null; app.open(list.length ? 'drill' : 'games'); }, 'go way'),
-        slips[0] && row('Common slips', slips[0].text, 'slips'), c.all > 2 && row('Missed chances', c.hit === c.all ? `You punished all ${c.all} slips` : `You let ${c.all - c.hit} of their ${c.all} slips go`, 'chances'), o[0] && row('Openings', `Most played: ${o[0].name}`, 'openings'), t && row('Time', worst(t), 'time')].filter(Boolean)); box.firstChild.disabled = list.length > 0 && !due;
+      if (app.turn() !== now) return; const list = recs(), left = T.left(user()), aim = H.goal(user()), slips = H.habits(list), c = H.chances(list), o = H.openings(app.everyGame(), g => C.openingName(C.readTags(g.pgn))), t = H.pace(list), w = T.weeks();
+      box.previousSibling.lastChild.textContent = w > 1 ? `${w} weeks in a row` : list.length ? `From ${many(list.length, 'game')} you reviewed` : 'A few minutes a day';
+      box.replaceChildren(...[btn([el('span', { className: 'who' }, el('b', { textContent: left ? 'Today’s five' : 'Done for today' }), el('small', { textContent: !left ? 'Want five more?' : left < T.FIVE ? `${left} left` : H.drills(list).length ? 'Your own mistakes first' : 'Puzzles at your level' })), icon('play')], () => { sitting = null; app.open('drill', left ? 'today' : 'more'); }, left ? 'go way' : 'way'),
+        aim && btn([el('span', { className: 'who' }, el('small', { textContent: `Goal for your next ${H.RUN} games` }), el('b', { textContent: H.GOALS[aim.kind] })), pips(aim.run), icon('caret-right')], () => { sitting = null; app.open('drill', 'slip:' + aim.kind); }, 'way aim', `Goal for your next ${H.RUN} games: ${H.GOALS[aim.kind]}. Practise it`),
+        slips[0] && row('Common slips', slips[0].text, 'slips'), c.all > 2 && row('Missed chances', c.hit === c.all ? `You punished all ${c.all} slips` : `You let ${c.all - c.hit} of their ${c.all} slips go`, 'chances'), o[0] && row('Openings', `Most played: ${o[0].name}`, 'openings'), t && row('Time', worst(t), 'time'), !list.length && row('Pick a game to review', 'Its mistakes turn up here', 'games')].filter(Boolean));
     };
-    app.fetchGames().then(all => { fill(); app.backfill(all, fill); }, e => { if (app.turn() === now) e.paused ? box.replaceChildren(none(`You have a Daily game running. ${e.message}`)) : fill(); });
+    app.fetchGames().then(all => { fill(); app.backfill(all, fill); }, () => fill());
   }
 
-  const slips = () => screen('slips', 'Common slips', box => { const all = H.habits(recs()); box.replaceChildren(...all.flatMap(s => [title(s.text, `${many(s.times, 'time')} in ${many(s.games, 'game')}`), ...s.all.map(e => card(e))])); });
+  const slips = () => screen('slips', 'Common slips', box => { const all = H.habits(recs()); box.replaceChildren(...all.flatMap(s => [title(s.text, `${many(s.times, 'time')} in ${many(s.games, 'game')}`), change(s.kind), practise('slip:' + s.kind), ...s.all.map(e => card(e))].filter(Boolean))); });
 
   const bar = (parts, label) => el('div', { className: 'share', role: 'img', 'aria-label': label }, parts.filter(p => p[0]).map(([n, cls]) => el('i', { className: cls, style: `flex:${n}` })));
   const chances = () => screen('chances', 'Missed chances', box => {
-    const c = H.chances(recs()); box.replaceChildren(el('div', { className: 'sum' }, el('p', {}, el('b', { textContent: c.hit }), ` of their ${c.all} slips punished`), bar([[c.hit, 'won'], [c.all - c.hit, 'rest']], `${c.hit} of ${c.all}`)), ...(c.missed.length ? [title('They slipped, and you let them off'), ...c.missed.map(e => card(e))] : [none('You have not missed one yet.')]));
+    const c = H.chances(recs()); box.replaceChildren(el('div', { className: 'sum' }, el('p', {}, el('b', { textContent: c.hit }), ` of their ${c.all} slips punished`), bar([[c.hit, 'won'], [c.all - c.hit, 'rest']], `${c.hit} of ${c.all}`)), ...(c.missed.length ? [title('They slipped, and you let them off'), practise('missed'), ...c.missed.map(e => card(e))] : [none(c.hit === c.all ? 'You have not missed one yet.' : 'No big ones among them.')]));
   });
 
   const tally = s => [s.won && `${s.won} won`, s.drew && `${s.drew} drawn`, s.lost && `${s.lost} lost`].filter(Boolean).join('  ·  '), wdl = s => bar([[s.won, 'won'], [s.drew, 'rest'], [s.lost, 'lost']], tally(s)), mine = () => H.openings(app.everyGame(), g => C.openingName(C.readTags(g.pgn)));
@@ -58,31 +63,53 @@ export function practice(app) {
     box.replaceChildren(el('div', { className: 'sum speeds' }, Object.keys(SPEED).map(k => el('div', {}, el('b', { textContent: SPEED[k] }), el('small', { textContent: often(t[k]) }), el('u', {}, el('i', { style: `width:${rate(t[k]) / most * 100}%` })))), el('small', { textContent: 'Against your own usual speed in each game' })), ...(t.rushed.length ? [title('Mistakes you rushed'), ...t.rushed.map(e => card(e, clockText(e.took)))] : []));
   });
 
-  // ---------- Putting your mistakes right, one position after another ----------
+  // ---------- One position after another: Today's five, or a set you asked for ----------
+  const pips = n => el('span', { className: 'pips', role: 'img', 'aria-label': `${n} of ${H.RUN} games` }, Array.from({ length: H.RUN }, (_, i) => el('i', { className: i < n ? 'on' : '' })));
   let sitting = null; // where you were, when you left to see a game
-  function drill() {
-    const was = sitting; sitting = null; if (!user()) return app.open('home', null, true); const queue = was?.queue || H.drills(recs()).slice(0, 10), total = queue.length; if (!total) return app.open('practice', null, true); let n = was ? was.n : -1, good = was ? was.good : 0;
-    const count = el('span', { className: 'of' }), head = el('div', { className: 'head' }), note = el('div', { className: 'note' }), acts = el('div', { className: 'acts' }), hold = el('div', { className: 'hold' }), dots = el('div', { className: 'dots', 'aria-hidden': 'true' }, queue.map((_, i) => el('i', { className: was?.marks[i] || '' })));
-    const bar = app.top('Practice', 'practice', false); bar.append(count); app.show('drill', 'paper', bar, dots, head, note, hold, acts); const now = app.turn(), gone = () => app.turn() !== now;
-    const said = (t, text, right) => { head.replaceChildren(el('h1', { textContent: t }), ...(right ? [right] : [])); note.replaceChildren(el('span', { textContent: text })); }, act = (...b) => acts.replaceChildren(...b);
-    const next = () => { if (++n >= total) return end(); ask(queue[n], true); };
-    function ask(e, first) {
-      const flip = e.g.me === 'b', big = stage(flip), was = H.played(e.fen, e.uci), mine = s => flip ? 1 - C.whiteChance(s) : C.whiteChance(s); let scored = !first; hold.replaceChildren(big); count.textContent = `${n + 1} of ${total}`; dots.children[n].className = 'now';
-      const score = ok => { if (scored) return; scored = true; H.drilled(e, ok); dots.children[n].className = ok ? 'ok' : 'no'; if (ok) good++; store.set('streak', ok ? store.get('streak', 0) + 1 : 0); };
-      const on = () => btn(n + 1 < total ? 'Next' : 'Finish', next, 'go fill'), see = () => btn('See the game', () => { sitting = { queue, n, good, marks: [...dots.children].map(d => d.className) }; app.look(e.g, e.p); });
-      const show = () => { score(false); const m = H.played(e.fen, e.best); big.set(board(m.after, { flip, marks: { [m.from]: BEST, [m.to]: BEST }, badge: [m.to, 'best'], label: say(m) }), gliding(m, { [m.from]: BEST, [m.to]: BEST })); said(say(m), 'This was the best move'); act(see(), on()); };
-      async function judge(m, glide) {
-        const there = big.set(board(m.after, { flip, marks: glide.marks, label: say(m) }), glide), uci = m.from + m.to + (m.promotion || ''), best = uci === e.best; let s = null, lost = 0;
-        if (!best) { said(say(m), 'Checking…'); act(); try { const c = new Chess(m.after); s = uci === e.uci ? null : c.isCheckmate() ? { over: 'mate', mate: flip ? -1 : 1, pv: [] } : c.isGameOver() ? { over: 'draw', cp: 0, pv: [] } : (await (await app.getEngine()).search(m.after, 15, 1, 1500))[0]; } catch (x) { if (!gone()) { said('That did not work', x.message); act(btn('Again', () => ask(e, !scored)), on()); } return; } if (gone()) return; lost = s ? mine(e.s) - mine(s) : 1; }
-        await there; if (gone() || !big.isConnected) return; const ok = lost < .03, k = ok ? 'best' : 'blunder', r = s?.pv?.[0] ? C.sanLine(m.after, s.pv, 1)[0] : null; score(ok); const run = store.get('streak', 0);
-        big.fade(board(m.after, { flip, marks: { [m.from]: KINDS[k].color, [m.to]: KINDS[k].color }, badge: [m.to, k], arrows: !ok && r ? path(r, DARK) : [], label: say(m) }));
-        said(say(m), best ? 'Best move!' : ok ? 'That works too' : uci === e.uci ? 'That is what you played' : lost < .1 ? 'Close, but not quite' : 'Not that one', ok && run > 1 ? el('span', { className: 'pill streak' }, icon('sparkle'), `${run} in a row`) : null); act(...(ok ? [see(), on()] : [btn('Show me', show), btn('Try again', () => { const marks = { [m.from]: LAST, [m.to]: LAST }; act(); big.set(board(e.fen, { flip }), { ...gliding(m, marks, true), ms: 260 }).then(() => { if (!gone() && big.isConnected) start(); }); }, 'go fill')]));
-      }
-      function start() { big.play(e.fen, e.g.me, judge); said('Your turn', `Better than ${low(say(was, true))}?`); act(btn('Show me', show)); }
-      start();
+  const dare = text => drill('dare', text);
+  async function drill(src, text) {
+    src ||= 'today'; const was = sitting?.src === src ? sitting : null, home = /^game:/.test(src) ? ['Results', 'results'] : ['Practice', 'practice']; sitting = null; if (!user() && !text) return app.open('home', null, true);
+    const count = el('span', { className: 'of' }), head = el('div', { className: 'head' }), note = el('div', { className: 'note', role: 'status' }), acts = el('div', { className: 'acts' }), hold = el('div', { className: 'hold' }), dots = el('div', { className: 'dots', 'aria-hidden': 'true' });
+    const bar = app.top(...(text ? ['Retrospect', 'home'] : home), false); bar.append(count); app.show('drill', 'paper', bar, dots, head, note, hold, acts); const now = app.turn(), gone = () => app.turn() !== now;
+    const said = (t, text, right) => { head.replaceChildren(el('h1', { textContent: t }), ...(right ? [right] : [])); note.replaceChildren(el('span', { textContent: text })); }, act = (...b) => acts.replaceChildren(...b.filter(Boolean));
+    let queue, marks; if (was) ({ queue, marks } = was); else {
+      if (text) { const e = await T.dare(text); queue = e ? [e] : []; marks = []; } else ({ items: queue, marks } = await T.set(src, user(), recs(), app.rating())); if (gone()) return;
     }
-    function end() { count.textContent = ''; hold.replaceChildren(el('div', { className: 'done-all' }, el('b', { className: 'serif', textContent: `${good} of ${total}` }), el('p', { textContent: 'right first time' }), el('small', { textContent: good < total ? 'The others come back tomorrow' : 'They come back in a few days' }))); head.replaceChildren(); note.replaceChildren(); const more = H.drills(recs()).length; act(...(more ? [btn('Done', () => app.back('practice')), btn(`${Math.min(10, more)} more`, () => app.open('drill', null, true), 'go fill')] : [btn('Done', () => app.back('practice'), 'go fill')])); }
+    const total = queue.length; if (!total) { hold.replaceChildren(none(text ? 'This link does not work. Ask for a new one.' : 'Nothing to practise here yet.')); return act(btn('Back', () => app.back(text ? 'home' : home[1]))); }
+    let n = was ? was.n - 1 : marks.length - 1; dots.replaceChildren(...queue.map((_, i) => el('i', { className: marks[i] || '' }))); const good = () => marks.filter(m => m === 'ok').length;
+    const next = () => { if (++n >= total) return end(); ask(queue[n]); };
+    function ask(e) {
+      const flip = e.me === 'b', big = stage(flip), was = e.uci ? H.played(e.fen, e.uci) : null, mine = s => flip ? 1 - C.whiteChance(s) : C.whiteChance(s); let at = 0, fen = e.fen; hold.replaceChildren(big); count.textContent = text ? 'From a friend' : `${n + 1} of ${total}`; if (!marks[n]) dots.children[n].className = 'now';
+      const score = ok => { if (marks[n]) return; marks[n] = ok ? 'ok' : 'no'; dots.children[n].className = marks[n]; if (e.dare) return; if (e.puzzle) T.harder(e, ok); else H.drilled(e, ok); if (src === 'today') T.mark(user(), n, marks[n]); store.set('streak', ok ? store.get('streak', 0) + 1 : 0); };
+      const on = () => btn(text ? user() ? 'My own games' : 'Try it on my games' : n + 1 < total ? 'Next' : 'Finish', text ? () => app.open('home', null, true) : next, 'go fill'), see = () => !e.g ? null : btn('See the game', () => { sitting = { src, queue, marks, n }; app.look(e.g, e.p); });
+      const share = () => { const b = btn(icon('share'), async () => { const url = T.link(e, e.puzzle ? null : app.answers(e.g, e.p)), text = 'Can you find the best move?'; try { if (navigator.share && matchMedia('(pointer:coarse)').matches) return await navigator.share({ title: 'Retrospect', text, url }); await navigator.clipboard.writeText(`${text} ${url}`); note.firstChild.textContent = 'Link copied. Send it to a friend'; } catch (x) { if (x.name !== 'AbortError') note.firstChild.textContent = 'Could not share that here'; } }, 'square', 'Challenge a friend with this position'); return e.dare ? null : b; };
+      const there = m => ({ flip, marks: { [m.from]: BEST, [m.to]: BEST }, badge: [m.to, 'best'], label: say(m) }), rest = ms => new Promise(r => setTimeout(r, calm.matches ? ms / 2 : ms));
+      // Their move slides in, then it is your turn.
+      const reply = async (m, back) => { const ink = { [m.from]: LAST, [m.to]: LAST }; if (back) big.set(board(m.before, { flip })); await rest(back ? 350 : 500); if (gone() || !big.isConnected) return; await big.set(board(m.after, { flip, marks: ink, label: say(m) }), gliding(m, ink)); if (!gone() && big.isConnected) start(m); };
+      // Shows what is left of the answer, one move at a time.
+      async function show() {
+        score(false); act(); for (let i = at; i < e.line.length; i++) { const m = H.played(fen, e.line[i]), yours = i % 2 === 0; fen = m.after; const ink = { [m.from]: yours ? BEST : LAST, [m.to]: yours ? BEST : LAST }; await big.set(yours ? board(m.after, there(m)) : board(m.after, { flip, marks: ink, label: say(m) }), gliding(m, ink)); if (gone() || !big.isConnected) return; said(say(m), yours ? 'This was the best move' : 'Their answer'); if (i + 1 < e.line.length) { await rest(900); if (gone() || !big.isConnected) return; } }
+        act(see(), share(), on());
+      }
+      async function judge(m, glide) {
+        const slid = big.set(board(m.after, { flip, marks: glide.marks, label: say(m) }), glide), uci = m.from + m.to + (m.promotion || ''), best = uci === e.line[at] || !at && e.good?.includes(uci) || m.san.includes('#'); let s = null, lost = 0;
+        if (!best) { act(); if (e.puzzle || e.dare ) lost = 1; else { said(say(m), 'Checking…'); try { const c = new Chess(m.after); s = uci === e.uci ? null : c.isGameOver() ? { over: 'draw', cp: 0, pv: [] } : (await (await app.getEngine()).search(m.after, 15, 1, 1500))[0]; } catch (x) { if (!gone()) { said('That did not work', x.message); act(btn('Again', () => ask(e)), on()); } return; } if (gone()) return; lost = s ? mine(e.s) - mine(s) : 1; } }
+        await slid; if (gone() || !big.isConnected) return; const ok = lost < .03, k = ok ? 'best' : lost < .1 ? 'inaccuracy' : 'blunder', r = s?.pv?.[0] ? C.sanLine(m.after, s.pv, 1)[0] : null, more = best && at + 1 < e.line.length && !m.san.includes('#');
+        if (more) { big.fade(board(m.after, there(m))); said(say(m), 'Right. Keep going'); act(); const a = H.played(m.after, e.line[at + 1]); at += 2; fen = a.after; return reply(a); }
+        const first = !marks[n]; score(ok); const run = store.get('streak', 0);
+        big.fade(board(m.after, { flip, marks: { [m.from]: KINDS[k].color, [m.to]: KINDS[k].color }, badge: [m.to, k], arrows: !ok && r ? path(r, DARK) : [], label: say(m) }));
+        said(say(m), best ? !was ? 'Solved!' : 'Best move!' : ok ? 'That works too' : uci === e.uci ? 'That is what you played' : lost < .1 ? 'Close, but not quite' : 'Not that one', ok && first && run > 1 ? el('span', { className: 'pill streak' }, icon('sparkle'), `${run} in a row`) : null);
+        act(...(ok ? [see(), share(), on()] : [btn('Show me', show), btn('Try again', () => { const marks = { [m.from]: LAST, [m.to]: LAST }; act(); big.set(board(fen, { flip }), { ...gliding(m, marks, true), ms: 260 }).then(() => { if (!gone() && big.isConnected) start(); }); }, 'go fill')]));
+      }
+      function start(after) { big.play(fen, e.me, judge, after); const c = new Chess(fen); said('Your turn', !was ? at ? 'What next?' : `${e.me === 'w' ? 'White' : 'Black'} to move${c.inCheck() ? ', in check' : ''}` : `Better than ${low(say(was, true))}?`, e.puzzle && !e.dare ? el('span', { className: 'pill quiet', textContent: 'Puzzle' }) : null); act(btn('Hint', () => { score(false); const q = e.line[at].slice(0, 2); big.hint(q); note.firstChild.textContent = `Look at your ${{ p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' }[c.get(q).type]} on ${q}`; acts.firstChild.disabled = true; }), btn('Show me', show, 'fill')); }
+      act(); if (e.puzzle) { said('Watch their move', 'Then it is your turn'); reply(e.before, true); } else start();
+    }
+    function end() {
+      const away = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone && src === 'today', all = marks.every(m => m === 'ok'), w = T.weeks(), top = H.habits(recs()).map(s => [s, H.trend(recs(), s.kind)]).filter(([, t]) => t && t.now < t.before)[0], aim = H.goal(user()); count.textContent = ''; head.replaceChildren(); note.replaceChildren();
+      hold.replaceChildren(el('div', { className: 'done-all' }, el('b', { className: 'serif', textContent: `${good()} of ${total}` }), el('p', { textContent: all ? 'right first time. Perfect!' : 'right first time' }), all ? null : el('small', { textContent: marks.some((m, i) => m === 'no' && !queue[i].puzzle) ? 'Your own missed ones come back tomorrow' : 'New ones tomorrow' }), w > 1 && src === 'today' ? el('small', { textContent: `${w} weeks in a row` }) : null, top ? el('div', { className: 'proof' }, el('b', { textContent: `${top[0].text} less often` }), change(top[0].kind)) : aim ? el('div', { className: 'aim' }, el('small', { textContent: `Goal for your next ${H.RUN} games` }), el('b', { textContent: H.GOALS[aim.kind] }), pips(aim.run)) : null, away ? el('small', { textContent: 'Add Retrospect to your Home Screen. Your iPhone may clear your progress otherwise.' }) : null));
+      act(btn('Done', () => app.back(home[1])), btn('Five more', () => app.open('drill', 'more', true), 'go fill'));
+    }
     next();
   }
-  return { practice: menu, slips, chances, openings, opening, time, drill };
+  return { practice: menu, slips, chances, openings, opening, time, drill, dare };
 }

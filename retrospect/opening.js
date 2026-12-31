@@ -1,5 +1,5 @@
 // The opening, played once each time the site is opened: close on the white knight, then the camera backs off, climbs and turns to the first screen's picture.
-import { board3d, FINAL } from './board3d.js';
+import { board3d, FINAL } from './lib/board3d.js';
 const lerp = (a, b, t) => a + (b - a) * t, glide = t => t < .5 ? 8 * t ** 4 : 1 - 8 * (1 - t) ** 4, TIME = 2500, WORDS = 1750;
 export async function opening(view, pieces) {
   const img = view.querySelector('.art'); if (!img || matchMedia('(prefers-reduced-motion:reduce)').matches) return;

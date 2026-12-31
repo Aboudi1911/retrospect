@@ -9,6 +9,7 @@ Stockfish 18 lite, single-threaded, by the Stockfish developers and Nathan Rugg.
   Source code: https://github.com/nmrugg/stockfish.js/tree/93c994592dcf3b4b21052ab925e9b534df9c0918 and https://github.com/official-stockfish/Stockfish
 chess.js 1.4.0 by Jeff Hlywa. BSD-2-Clause. Text below.
 Opening names from lichess-org/chess-openings. CC0. Text below.
+Puzzles from the Lichess open database (https://database.lichess.org). CC0.
 Phosphor Icons. MIT. Text below.
 Inter and Fraunces fonts. SIL Open Font License 1.1. Text below.
 

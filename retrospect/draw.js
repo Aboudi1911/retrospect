@@ -14,7 +14,7 @@ function arrow(start, end, color, { from = 0, to = 0, half = 4.2, head = 15, wid
   const [a, b] = [start, end].map(p => p.map(v => v + 20)), [dx, dy] = [b[0] - a[0], b[1] - a[1]].map(v => Math.abs(v)), knight = Math.min(dx, dy) === 40 && Math.max(dx, dy) === 80;
   const turn = knight ? (dx > dy ? [b[0], a[1]] : [a[0], b[1]]) : a, next = knight ? turn : b, D = Math.hypot(next[0] - a[0], next[1] - a[1]), tail = [0, 1].map(i => a[i] + (next[i] - a[i]) / D * from);
   const n = Math.hypot(b[0] - turn[0], b[1] - turn[1]), u = (b[0] - turn[0]) / n, v = (b[1] - turn[1]) / n, at = (back, side) => `${b[0] - u * back - v * side} ${b[1] - v * back + u * side}`;
-  return svg('g', { opacity: .82 },
+  return svg('g', { opacity: .9 },
     svg('path', { fill: 'none', stroke: color, 'stroke-width': half * 2, 'stroke-linejoin': 'round', d: `M${tail.join(' ')}${knight ? `L${turn.join(' ')}` : ''}L${at(to + head - 1, 0)}` }),
     svg('path', { fill: color, stroke: color, 'stroke-width': 3, 'stroke-linejoin': 'round', d: `M${at(to + 1.5, 0)}L${at(to + head, wide)}L${at(to + head, -wide)}Z` }));
 }
@@ -53,19 +53,30 @@ export function stage(flip) {
   // Swaps the picture softly, for when only its colours change.
   box.fade = pic => { const old = box.firstChild; box.set(pic); if (!old || calm.matches) return; box.prepend(old); pic.classList.add('fresh'); const timer = setTimeout(() => old.remove(), 240); halt = () => { clearTimeout(timer); old.remove(); }; };
   // Lets `me` make one move, by tapping or by dragging. `done` gets the move, and what `set` needs to finish it from where the piece is.
-  box.play = (fen, me, done) => {
-    const c = new Chess(fen), all = c.moves({ verbose: true }), plain = board(fen, { flip }), layer = el('div', { className: 'over hand' }); let base = plain, from = null, piece = null, held = null, over = null, back = null;
+  box.play = (fen, me, done, after) => { // `after` is their move, which stays marked
+    const c = new Chess(fen), all = c.moves({ verbose: true }), last = after ? { [after.from]: 'var(--last)', [after.to]: 'var(--last)' } : {}, plain = board(fen, { flip, marks: last }), layer = el('div', { className: 'over hand', tabIndex: 0, role: 'application' }), told = el('span', { className: 'told', role: 'status' }); layer.setAttribute('aria-label', 'Board. Arrow keys move, Enter picks up and puts down.'); let base = plain, from = null, piece = null, held = null, over = null, back = null;
     const at = e => { const r = layer.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 8, (e.clientY - r.top) / r.height * 8]; }, name = ([x, y]) => { x = Math.floor(x); y = Math.floor(y); if (x < 0 || y < 0 || x > 7 || y > 7) return null; if (flip) { x = 7 - x; y = 7 - y; } return 'abcdefgh'[x] + (8 - y); };
     const show = pic => { base.replaceWith(pic); base = pic; }, on = (q, cls) => { const [x, y] = cell(q); return el('i', { className: cls, style: `left:${x * 12.5}%;top:${y * 12.5}%` }); };
-    const put = () => { back?.cancel(); back = null; layer.replaceChildren(); show(plain); from = piece = over = null; };
+    const put = () => { back?.cancel(); back = null; layer.replaceChildren(told); show(plain); from = piece = over = null; };
     const pick = q => {
-      back?.cancel(); back = null; from = q; const p = c.get(q); show(board(lifted(fen, q), { flip, marks: { [q]: 'var(--better-move)' } })); piece = el('div', { className: 'man' }, man(p.color + p.type)); piece.style.transform = place(cell(q)); over = on(q, 'aim'); over.hidden = true;
-      layer.replaceChildren(over, ...[...new Map(all.filter(m => m.from === q).map(m => [m.to, m])).values()].map(m => on(m.to, c.get(m.to) ? 'take' : 'dot')), piece);
+      back?.cancel(); back = null; from = q; const p = c.get(q); show(board(lifted(fen, q), { flip, marks: { ...last, [q]: 'var(--better-move)' } })); piece = el('div', { className: 'man' }, man(p.color + p.type)); piece.style.transform = place(cell(q)); over = on(q, 'aim'); over.hidden = true;
+      layer.replaceChildren(told, over, ...[...new Map(all.filter(m => m.from === q).map(m => [m.to, m])).values()].map(m => on(m.to, c.get(m.to) ? 'take' : 'dot')), piece);
     };
-    const go = (to, start) => { layer.onpointerdown = layer.onpointermove = layer.onpointerup = layer.onpointercancel = null; const m = c.move({ from, to, promotion: 'q' }), marks = { [m.from]: 'var(--last)', [m.to]: 'var(--last)' }; done(m, { ...gliding(m, marks), start, ms: start ? 120 : 260 }); };
+    const go = (to, start, up) => {
+      const many = all.filter(m => m.from === from && m.to === to && m.promotion); if (many.length && !up) return choose(to, start);
+      layer.onpointerdown = layer.onpointermove = layer.onpointerup = layer.onpointercancel = layer.onkeydown = null; const m = c.move({ from, to, promotion: up }), marks = { [m.from]: 'var(--last)', [m.to]: 'var(--last)' }; done(m, { ...gliding(m, marks), start, ms: start ? 120 : 260 }); };
+    // A pawn that gets to the end: you choose what it becomes.
+    const choose = (to, start) => {
+      held = null; const [x, y] = cell(to), list = ['q', 'n', 'r', 'b'].map(t => { const b = btn(man(me + t), e => { e.stopPropagation(); go(to, start, t); }, '', { q: 'Queen', n: 'Knight', r: 'Rook', b: 'Bishop' }[t]); b.onpointerdown = e => e.stopPropagation(); return b; }), menu = el('div', { className: 'promo', style: `left:${x * 12.5}%;${y ? 'bottom' : 'top'}:0` }, y ? list.reverse() : list); menu.onkeydown = e => { if (e.key !== 'Escape') e.stopPropagation(); }; layer.append(menu); piece.style.transform = place([x, y]); piece.classList.remove('up'); list.at(y ? -1 : 0).focus({ preventScroll: true });
+    };
+    let spot = null, ringed = null; const say = q => { const p = c.get(q); told.textContent = `${q}${p ? `, ${p.color === 'w' ? 'white' : 'black'} ${{ p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' }[p.type]}` : ''}${from && legal(q) ? ', you can go here' : ''}`; };
+    layer.onkeydown = e => {
+      const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d && !/^(Enter| |Escape)$/.test(e.key) || e.key === 'Escape' && !from) return; e.preventDefault(); e.stopPropagation(); if (e.key === 'Escape') return put();
+      const [x, y] = spot || [3, 5], q = name([x + .5, y + .5]); if (!d) { if (from && legal(q)) return go(q); if (c.get(q)?.color === me && from !== q) pick(q); else put(); } else if (spot) spot = [Math.max(0, Math.min(7, x + d[0])), Math.max(0, Math.min(7, y + d[1]))]; spot ||= [x, y]; ringed = on(name([spot[0] + .5, spot[1] + .5]), 'spot'); layer.querySelector('.spot')?.remove(); layer.append(ringed); say(name([spot[0] + .5, spot[1] + .5]));
+    };
     const legal = q => q && all.some(m => m.from === from && m.to === q);
     layer.onpointerdown = e => {
-      if (held || e.button) return; const p = at(e), q = name(p); if (from && legal(q)) return go(q); if (!q || c.get(q)?.color !== me) return put();
+      if (held || e.button || layer.querySelector('.promo') && (put(), true)) return; const p = at(e), q = name(p); if (from && legal(q)) return go(q); if (!q || c.get(q)?.color !== me) return put();
       held = { id: e.pointerId, p, again: from === q, moved: false }; if (from !== q) pick(q); try { layer.setPointerCapture(e.pointerId); } catch {}
     };
     layer.onpointermove = e => {
@@ -76,7 +87,8 @@ export function stage(flip) {
       if (e.pointerId !== held?.id) return; const h = held, q = name(at(e)); held = null; if (!h.moved) { if (h.again) put(); return; }
       if (e.type === 'pointerup' && legal(q)) return go(q, h.at); over.hidden = true; piece.classList.remove('up'); piece.style.transform = place(cell(from)); if (!calm.matches) back = piece.animate([{ transform: place(h.at) }, { transform: place(cell(from)) }], { duration: 220, easing: SNAP });
     };
-    layer.onpointerup = layer.onpointercancel = end; box.set(plain); box.append(layer);
+    box.hint = q => { put(); layer.append(on(q, 'spot')); };
+    layer.onpointerup = layer.onpointercancel = end; box.set(plain); layer.append(told); box.append(layer);
   };
   return box;
 }
@@ -84,6 +96,6 @@ export function ring(n, name, color, under) {
   const L = 2 * Math.PI * 50, t = svg('text', { x: 60, y: 71, 'text-anchor': 'middle', 'font-size': 32, 'font-weight': 700, fill: 'var(--on-field)' }); t.textContent = n === null ? '–' : Math.round(n);
   const pic = svg('svg', { viewBox: '0 0 120 120', role: 'img', 'aria-label': n === null ? `${name}: accuracy not known` : `${name}: accuracy ${Math.round(n)} out of 100` },
     svg('circle', { cx: 60, cy: 60, r: 50, fill: 'none', stroke: 'var(--trough)', 'stroke-width': 13 }), svg('circle', { cx: 60, cy: 60, r: 50, fill: 'none', stroke: color, 'stroke-width': 13, 'stroke-dasharray': `${L * (n ?? 0) / 100} ${L}`, transform: 'rotate(-90 60 60)', class: 'arc', style: `--to:${L * (n ?? 0) / 100}` }), t);
-  return el('div', {}, pic, el('b', { textContent: name }), under ? el('small', { textContent: under }) : null);
+  return el('div', {}, el('div', { className: 'dial' }, pic), el('b', { textContent: name }), under ? el('small', { textContent: under }) : null);
 }
 export { icon, sign };

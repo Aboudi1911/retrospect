@@ -14,8 +14,10 @@ import { el, svg, btn, man, board, path, gliding, stage, ring, icon, sign, calm 
 import { opening } from './opening.js';
 import { change, unfold } from './morph.js';
 import * as flow from './flow.js';
-import { learn, knows } from './habits.js';
+import { learn, knows, records, goal, GOALS, RUN } from './habits.js';
+import { left } from './today.js';
 import { practice } from './practice.js';
+import { roll } from './lib/reel.js';
 
 const app = document.getElementById('app'), BEST = 'var(--better-move)', LAST = 'var(--last)', DARK = 'var(--reply)';
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }, WORD = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen' };
@@ -24,11 +26,14 @@ let R = null; // the game being reviewed
 let games = null; // your list, once it has been fetched
 let turn = 0; // goes up whenever the screen changes, so slower work for an older one can tell it is out of date
 
+addEventListener('hashchange', () => { if (/^#try=/.test(location.hash)) location.reload(); });
 // ---------- Moving between screens. The phone's own Back works too. ----------
 const SCREENS = { home, games: list, paste, results, review, settings };
+const TITLES = { games: 'Games', working: 'Analysing', results: 'Results', review: 'Review', drill: 'Practice' };
 function show(name, cls, ...kids) {
   turn++; clearInterval(player); shut(); const old = app.lastElementChild, now = el('div', { className: `view ${name} ${cls}` }, ...kids), pair = old && (now.matches('.games') ? old.matches('.home') : now.matches('.home') && old.matches('.games'));
-  let moved = false; if (pair) { flow.leave(); moved = change(app, old, now); } else { change.stop(); flow.pass(app, old, now); } tint(now); return moved;
+  let moved = false; if (pair) { flow.leave(); moved = change(app, old, now); } else { change.stop(); flow.pass(app, old, now); } tint(now);
+  const h = now.querySelector('h1')?.textContent, title = TITLES[name] || h; document.title = title && title !== 'Retrospect' ? `${title} · Retrospect` : 'Retrospect'; now.tabIndex = -1; if (old && !now.contains(document.activeElement)) now.focus({ preventScroll: true }); return moved; // screen readers and the keyboard follow along
 }
 const tint = v => { document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue(v.matches('.dark') || v.querySelector('.band') ? '--field' : '--paper').trim(); };
 function open(name, arg, replace) { history[replace ? 'replaceState' : 'pushState']({ name, arg, depth: (history.state?.depth || 0) + !replace }, ''); SCREENS[name](arg); }
@@ -41,11 +46,11 @@ const gear = () => btn(icon('gear-six', { class: 'icon big' }), () => open('sett
 const logo = () => el('span', { className: 'logo' }, man('wn'));
 const art = () => el('img', { className: 'art', alt: '', src: `art/${document.documentElement.dataset.theme}.webp`, decoding: 'async' });
 const clip = () => { const s = svg('svg', { viewBox: '0 0 24 24', class: 'icon', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, svg('rect', { x: 5, y: 5, width: 14, height: 16, rx: 3 }), svg('path', { d: 'M9 5V3.5h6V5' })); return s; };
-function problem(title, text, ...more) { show('note', 'paper', top('Back', 'home', false), el('div', { className: 'middle' }, el('h1', { textContent: title }), text ? el('p', { className: 'quiet', textContent: text }) : null, ...more)); }
+function problem(title, text, ...more) { show('notice', 'paper', top('Back', 'home', false), el('div', { className: 'middle' }, el('h1', { textContent: title }), text ? el('p', { className: 'quiet', textContent: text }) : null, ...more)); }
 
 // ---------- First screen ----------
 function home(trouble) {
-  const user = store.get('user'), brand = el('div', { className: 'brand' }, logo(), el('div', {}, el('h1', { textContent: 'Retrospect' }), el('p', { textContent: 'See what went wrong' })));
+  const user = store.get('user'), brand = el('div', { className: 'brand' }, logo(), el('div', {}, el('h1', { textContent: 'Retrospect' }), el('p', { textContent: 'Learn from your own games' })));
   if (!user || trouble?.change) {
     const input = el('input', { id: 'user', type: 'text', autocomplete: 'username', autocapitalize: 'none', spellcheck: false, enterKeyHint: 'go', placeholder: 'username', value: trouble?.name || '' }), said = el('div', { className: 'problem', role: 'status' }), send = el('button', { className: 'light', textContent: 'Show my games' });
     input.setAttribute('autocorrect', 'off');
@@ -58,12 +63,12 @@ function home(trouble) {
     return show('home', 'dark', art(), brand, form);
   }
   const slot = el('div', {}, el('div', { className: 'latest ghost' })), now = turn + 1;
-  show('home', 'dark', art(), el('div', { className: 'brand' }, ...brand.childNodes), el('div', { className: 'me' }, el('b', { textContent: user }), btn('Change', () => home({ change: true }), 'plain')), slot,
-    el('div', { className: 'pair' }, btn('Games', () => open('games'), 'shade', 'All my games'), btn('Practice', () => open('practice'), 'shade')));
+  show('home', 'dark', art(), el('div', { className: 'brand' }, ...brand.childNodes), el('div', { className: 'me' }, el('div', {}, el('b', { textContent: user }), goal(user) ? el('small', { textContent: `Next game: ${GOALS[goal(user).kind].replace(/^./, c => c.toLowerCase())}` }) : null), btn('Change', () => home({ change: true }), 'plain')), slot,
+    el('div', { className: 'pair' }, btn('Games', () => open('games'), 'shade', 'All my games'), btn(['Practice', el('small', { textContent: left(user) ? left(user) < 5 ? `${left(user)} left today` : 'Five for today' : 'Done for today' })], () => open('practice'), 'shade two', 'Practice')));
   fetchGames().then(all => {
     backfill(all); if (turn !== now) return; const g = all[0]; if (!g) return slot.replaceChildren(el('p', { className: 'quiet', style: 'height:108px;display:grid;place-items:center', textContent: 'No finished games yet.' }));
     const [word] = outcome(g), b = btn([thumb(g), el('span', { className: 'who' }, el('em', { className: outcome(g)[1], textContent: `Latest game: ${word.toLowerCase()}` }), el('b', { textContent: foe(g) }), el('small', { textContent: [pace(g), when(g.at)].filter(Boolean).join('  ·  ') })), el('span', { className: 'act', textContent: 'Review' })], () => look(g), `latest ${outcome(g)[1] || 'drew'}`); b.dataset.key = g.key; slot.replaceChildren(b);
-  }, e => { if (turn === now) slot.replaceChildren(btn([el('span', { className: 'who' }, el('b', { textContent: e.paused ? 'Daily game running' : 'Could not get your games' }), el('small', { textContent: e.message })), el('span', { className: 'act', textContent: 'Try again' })], () => home(), 'latest trouble')); });
+  }, e => { if (turn === now) slot.replaceChildren(btn([el('span', { className: 'who' }, el('b', { textContent: 'Could not get your games' }), el('small', { textContent: e.message })), el('span', { className: 'act', textContent: 'Try again' })], () => home(), 'latest trouble')); });
 }
 
 // Games reviewed before this was kept are read once more, quietly, one at a time.
@@ -78,15 +83,13 @@ function when(at) {
   const d = new Date(at), day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()), ago = Math.round((day(new Date()) - day(d)) / 864e5);
   return ago <= 0 ? `Today, ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ago === 1 ? 'Yesterday' : ago < 7 ? d.toLocaleDateString([], { weekday: 'long' }) : d.toLocaleDateString([], { day: 'numeric', month: 'short', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) });
 }
-const paused = () => Object.assign(new Error('Retrospect stays off until it ends.'), { paused: true });
 let fetching = null;
 // The public list, and the games pasted on this phone. Kept for a minute, as Chess.com does.
 function fetchGames() {
   const user = store.get('user'); if (games && games.user === user && Date.now() - games.got < 6e4) return Promise.resolve(games.all);
   if (fetching?.user === user) return fetching.done;
   const done = (async () => {
-    if ((await G.runningGames(user)).length) throw paused();
-    const listed = (await G.finishedGames(user)).filter(g => g.rules === 'chess').map(g => ({ key: g.url, pgn: g.pgn, me: same(g.white.username, user) ? 'w' : 'b', white: g.white.username, black: g.black.username, result: g.white.result === 'win' ? '1-0' : g.black.result === 'win' ? '0-1' : '1/2-1/2', fen: g.fen, at: g.end_time * 1000, control: g.time_control }));
+    const listed = (await G.finishedGames(user)).filter(g => g.rules === 'chess').map(g => ({ key: g.url, pgn: g.pgn, me: same(g.white.username, user) ? 'w' : 'b', rating: (same(g.white.username, user) ? g.white : g.black).rating, white: g.white.username, black: g.black.username, result: g.white.result === 'win' ? '1-0' : g.black.result === 'win' ? '0-1' : '1/2-1/2', fen: g.fen, at: g.end_time * 1000, control: g.time_control }));
     const id = g => [g.white, g.black, g.fen.split(' ')[0]].join().toLowerCase(), known = new Set(listed.map(id));
     const all = [...listed.slice(0, 30), ...store.all('game:').map(([, g]) => g).filter(g => !known.has(id(g)))].sort((a, b) => b.at - a.at); games = { user, all, every: [...listed, ...all.filter(g => !listed.includes(g))], got: Date.now() }; return all;
   })().finally(() => { fetching = null; });
@@ -104,12 +107,12 @@ function list() {
   fetchGames().then(all => {
     if (turn !== now) return; if (!all.length) return box.replaceChildren(el('div', { className: 'middle' }, el('p', { className: 'quiet', textContent: 'No finished games yet.' })));
     box.replaceChildren(...all.map(gameCard)); if (moved || waited) scrolled = 0; else box.scrollTop = scrolled; box.onscroll = () => { scrolled = box.scrollTop; }; if (moved || waited) unfold(box, moved && !waited ? 230 : 0);
-  }, e => { if (turn === now) box.replaceChildren(el('div', { className: 'middle' }, el('h1', { textContent: e.paused ? 'You have a Daily game running' : 'That did not work' }), el('p', { className: 'quiet', textContent: e.message }), btn('Try again', list, 'go'))); });
+  }, e => { if (turn === now) box.replaceChildren(el('div', { className: 'middle' }, el('h1', { textContent: 'That did not work' }), el('p', { className: 'quiet', textContent: e.message }), btn('Try again', list, 'go'))); });
 }
 
 // ---------- Practice, in practice.js ----------
 let via = false; // the review was opened at one move from there, so Back goes back there
-Object.assign(SCREENS, practice({ show, open, back, top, look, foe, when, gameCard, fetchGames, backfill, getEngine: () => getEngine(), everyGame: () => games?.every || [], turn: () => turn }));
+Object.assign(SCREENS, practice({ show, open, back, top, look, foe, when, gameCard, fetchGames, backfill, rating: () => games?.every.find(g => g.rating)?.rating, answers, getEngine: () => getEngine(), everyGame: () => games?.every || [], turn: () => turn }));
 
 // ---------- Paste a game ----------
 function paste() {
@@ -120,7 +123,7 @@ function paste() {
   const setup = el('div', { className: 'setup' }, board('8/8/8/8/8/8/8/8 w - - 0 1', { letters: false, label: 'Your game goes here' }));
   const take = text => { const t = pasted(text); if (t) { said.textContent = t; area.value = ''; } };
   const press = async () => { let text = ''; try { text = await navigator.clipboard.readText(); } catch { area.hidden = false; setup.hidden = true; area.focus(); said.textContent = 'Hold your finger in the box, then choose Paste.'; return; } take(text); };
-  show('paste', 'paper', top('Back', store.get('user') ? 'games' : 'home', false), el('h1', { textContent: 'Paste a game' }), el('div', { className: 'steps' }, (/android/i.test(navigator.userAgent) ? [[dots, 'More'], ['PGN', 'Export PGN'], [clip(), 'Copy']] : [[glass, 'Analysis'], [share, 'Options, Share'], [clip(), 'Copy']]).map(([pic, text], i) => el('div', {}, el('span', {}, pic), `${i + 1}. ${text}`))), el('p', { className: 'quiet', textContent: 'In the Chess.com app, on your finished game.' }), area, said, setup,
+  show('paste', 'paper', top('Back', store.get('user') ? 'games' : 'home', false), el('h1', { textContent: 'Paste a game' }), el('div', { className: 'steps' }, (/android/i.test(navigator.userAgent) ? [[dots, 'More'], ['PGN', 'Export PGN'], [clip(), 'Copy']] : [[glass, 'Analysis'], [share, 'Options, Share'], [clip(), 'Copy']]).map(([pic, text], i) => el('div', {}, el('span', {}, pic), `${i + 1}. ${text}`))), el('p', { className: 'quiet', textContent: 'In the Chess.com app, on your finished game.' }), el('p', { className: 'never' }, sign('inaccuracy'), 'Never paste a game you are still playing'), area, said, setup,
     el('div', { className: 'stack push' }, btn([clip(), 'Paste'], press, 'go tall'), btn('Choose a file', () => file.click()), file));
 }
 // Returns what is wrong with the text, or nothing once it is on its way.
@@ -129,14 +132,19 @@ function pasted(text) {
   if (link && !/^\[/m.test(text)) { const now = turn; if (!store.get('user')) return 'That is a link. Copy the PGN instead.'; fetchGames().then(all => { if (turn !== now) return; const g = all.find(g => G.isGame({ url: g.key }, link[1], link[2])); g ? look(g) : problem('That is a link', 'The game is not in your list yet. Try again in a few minutes, or copy the PGN.', btn('Your games', () => open('games', null, true), 'go')); }, e => { if (turn === now) problem('That did not work', e.message); }); return 'Finding that game…'; }
   let pgn = C.splitGames(text)[0]?.pgn; if (!pgn || !/\d\.\s*\S/.test(pgn)) return 'That is not a game. Copy the PGN first.';
   pgn = G.withResult(pgn); let game; try { game = C.loadGame(pgn); } catch (e) { return /^(This is a|There are no)/.test(e.message) ? e.message : 'This game could not be read.'; }
-  const t = game.tags; if (!G.hasEnded(t)) return 'That game is not over yet.';
+  const t = game.tags; if (!G.hasEnded(t)) return 'You are still playing this game. Come back when it is over.';
   const g = me => ({ key: 'game:' + C.gameId(game), pgn, me, white: t.White || 'White', black: t.Black || 'Black', result: t.Result, fen: game.fens.at(-1), at: ended(t) || Date.now(), control: t.TimeControl });
-  const go = async me => { const one = g(me); store.keep('game:', one.key.slice(5), one, 60); games = null; const now = turn; const name = store.get('user') || (/[a-z]/i.test(one[me === 'w' ? 'white' : 'black']) && /chess\.com/i.test(t.Site || t.Link || '') ? one[me === 'w' ? 'white' : 'black'] : null);
-    try { if (name && (await G.runningGames(name)).length) { if (turn === now) problem('You have a Daily game running', paused().message, btn('Your games', () => open('games', null, true), 'go')); return; } } catch (e) { if (turn === now) problem('That did not work', e.message, btn('Try again', () => go(me), 'go')); return; }
-    if (turn === now) look(one); };
+  const go = async me => { const one = g(me), now = turn, side = one[me === 'w' ? 'white' : 'black'], name = store.get('user') || (/[a-z]/i.test(side) && /chess\.com/i.test(t.Site || t.Link || '') ? side : null);
+    try { if (name && (await G.runningGames(name)).some(r => stillOn(r, game))) { if (turn === now) problem('You are still playing this game', 'Come back when it is over. Getting help during a game is against the rules.', btn('Your games', () => open('games', null, true), 'go')); return; } } catch (e) { if (turn === now) problem('That did not work', e.message, btn('Try again', () => go(me), 'go')); return; }
+    if (turn !== now) return; store.keep('game:', one.key.slice(5), one, 60); games = null; look(one); };
   const user = store.get('user'), me = same(t.White, user) ? 'w' : same(t.Black, user) ? 'b' : null; if (user && me) { const now = turn; fill(game.fens[0], me).then(() => { if (turn === now) go(me); }); return; }
   show('paste', 'paper', top('Back', store.get('user') ? 'games' : 'home', false), el('h1', { textContent: 'Which side were you?' }), el('div', { className: 'final' }, board(game.fens.at(-1), { letters: false, label: 'Final position' })),
     el('div', { className: 'pair sides push' }, [['w', t.White, 'White'], ['b', t.Black, 'Black']].map(([c, name, side]) => btn([man(c + 'k'), name && name !== '?' ? name : side], () => go(c), '', `${side}: ${name || ''}`))));
+}
+// Whether a pasted game is one of your Daily games that is still going, even if the text says that it has ended.
+function stillOn(r, game) {
+  const t = C.readTags(r.pgn || ''), who = x => [x.White, x.Black].join().toLowerCase(), spot = f => f.split(' ').slice(0, 2).join(' '), at = r.fen ? game.fens.findIndex(f => spot(f) === spot(r.fen)) : -1;
+  return !!t.White && who(t) === who(game.tags) && t.Date === game.tags.Date || at >= 12; // a position from later than the opening is never shared by chance
 }
 // The game's pieces drop onto the empty board of the Paste screen.
 async function fill(fen, me) {
@@ -147,6 +155,10 @@ const ended = t => { const m = /^(\d{4})\.(\d\d)\.(\d\d) (\d\d:\d\d:\d\d)/.exec(
 
 // ---------- The engine. It only ever sees games that have ended. ----------
 let engine = null;
+// The first time, the engine has to be downloaded: this says how far it is, and leaves it where the worker finds it.
+async function warm(tell) {
+  if (engine || store.get('engine')) return; const SIZE = 7295411; try { const r = await fetch('engine/stockfish.wasm'), from = r.body.getReader(); if (!r.ok) return; let n = 0; for (;;) { const { done, value } = await from.read(); if (done) break; n += value.length; tell(Math.min(99, Math.round(n / SIZE * 100))); } store.set('engine', true); } catch {}
+}
 function getEngine() {
   return engine ??= (async () => {
     const worker = new Worker('engine/stockfish.js'), port = { send: s => worker.postMessage(s), onLine: null }, e = new C.Engine(port);
@@ -172,14 +184,16 @@ function look(g, p) { // `p` opens that move in place of the results
   last = last.then(async () => {
     if (stopped()) return; let lock = null; const stay = async () => { try { if (!document.hidden && !stopped()) lock = await navigator.wakeLock?.request('screen'); } catch {} }; stay(); document.addEventListener('visibilitychange', stay); // keeps the screen on
     try {
-      const e = await getEngine(), at = new Map(game.fens.map((f, i) => [f, i])); if (stopped()) return; title.textContent = 'Analysing';
+      await warm(n => { if (!stopped()) { title.textContent = 'Fetching the engine'; count.textContent = 'only this once'; fill.style.width = n + '%'; } }); if (stopped()) return; fill.style.width = 0; count.textContent = ''; title.textContent = 'Getting ready'; const e = await getEngine(), at = new Map(game.fens.map((f, i) => [f, i])); if (stopped()) return; title.textContent = 'Analysing';
       const watched = { search: async (fen, ...rest) => { const r = await e.search(fen, ...rest); if (r[0]) { seen[at.get(fen)] = r[0]; } return r; } };
       const positions = await analyse(game, watched, C.DEPTHS.standard, (i, all, again) => { if (again) { title.textContent = 'Double-checking'; fill.style.width = 90 + i / all * 10 + '%'; count.textContent = ''; } else { reached(i - 1); fill.style.width = i / all * 90 + '%'; count.textContent = `${i} of ${all}`; } }, stopped);
-      if (!positions || stopped()) return; store.keep('look:', key.slice(5), { positions, at: Date.now() }, 40); ready(g, game, positions); p ? open('review', p, true) : open('results', null, true);
+      if (!positions || stopped()) return; store.keep('look:', key.slice(5), { positions, at: Date.now() }, 40); navigator.storage?.persist?.().catch(() => {}); /* so the browser does not clear this away */ ready(g, game, positions); p ? open('review', p, true) : open('results', null, true);
     } catch (e) { if (!stopped()) { problem('That did not work', e.message, btn('Try again', () => { history.back(); setTimeout(() => look(g), 60); }, 'go')); } }
     finally { document.removeEventListener('visibilitychange', stay); lock?.release().catch(() => {}); }
   });
 }
+// Every move that was as good as the best one, for a challenge, which is judged without the engine.
+function answers(g, p) { try { const game = C.loadGame(g.pgn), all = store.get('look:' + C.gameId(game)).positions[p - 1], good = s => g.me === 'w' ? C.whiteChance(s) : 1 - C.whiteChance(s); return all.filter(s => good(all[0]) - good(s) < .03).map(s => s.pv[0]); } catch { return null; } }
 function judged(g, game, positions) {
   const grades = C.grade(game, positions), kinds = grades.map((_, i) => kindOf(game, grades, i)), me = g.me; return { g, game, positions, me, grades, kinds, errors: kinds.map((_, i) => i).filter(i => isBad(kinds[i]) && game.moves[i].color === me) };
 }
@@ -191,8 +205,13 @@ function ready(g, game, positions) {
 // ---------- Results ----------
 // Which move decided the game. A tap opens it.
 function turned() {
-  const i = C.turningPoint(R.game, R.positions, R.grades, R.kinds.map((_, i) => i).filter(i => isBad(R.kinds[i]))); if (i === null) return null;
+  const i = C.turningPoint(R.game, R.positions, R.grades, R.kinds.map((_, i) => i).filter(i => isBad(R.kinds[i]))); if (!R.errors.length) return el('div', { className: 'turned clean' }, sign('best'), el('span', {}, el('b', { textContent: 'No mistakes. Well played!' }))); if (i === null) return null;
   return btn([sign(R.kinds[i]), el('span', {}, el('small', { textContent: `Where it turned  ·  ${R.game.moves[i].color === R.me ? 'You' : 'Them'}` }), el('b', { textContent: say(R.full[i]) })), icon('caret-right')], () => open('review', i + 1), 'turned');
+}
+// How it went with the one thing you set out to watch in this game.
+function kept() {
+  const g = store.get('habit:' + R.g.key)?.goal; if (!g) return null; const ok = !g.times;
+  return el('p', { className: 'kept' }, icon(ok ? 'check-fat' : 'arrow-clockwise'), ok ? g.run >= RUN ? `Goal reached: ${GOALS[g.kind]}` : `Goal kept: ${GOALS[g.kind]}` : `Next time: ${GOALS[g.kind]}`);
 }
 const MAIN = ['brilliant', 'great', 'best', 'good', 'inaccuracy', 'mistake', 'blunder'];
 function results() {
@@ -202,11 +221,13 @@ function results() {
   const speed = c => { const all = R.game.spent.filter((t, i) => t !== null && R.game.moves[i].color === c); if (!all.length) return ''; const t = all.reduce((a, b) => a + b, 0) / all.length; return t < 60 ? `${t < 1 ? t.toFixed(1) : Math.round(t)}s/move` : `${t < 3600 ? clockText(t) : Math.round(t / 3600) + 'h'}/move`; };
   const line = k => { const a = count(k, R.me), b = count(k, them), bar = v => el('u', { style: `width:${v / most * 100}%;background:${KINDS[k].color}` }), n = el('div', { className: 'kind', role: 'img', 'aria-label': `${KINDS[k].name}: you ${a}, opponent ${b}` }, el('b', { textContent: a }), el('span', { className: 'l' }, bar(a)), sign(k), el('small', { textContent: KINDS[k].name }), el('span', {}, bar(b)), el('b', { textContent: b })); if (!MAIN.includes(k)) n.classList.add('extra'); return n; };
   const rows = Object.keys(KINDS).map((k, i) => { const n = line(k); n.style.setProperty('--i', i); return n; }), more = btn(icon('caret-down'), () => { const on = kinds.classList.toggle('open'); more.setAttribute('aria-expanded', on); }, 'more', 'Show all labels'), kinds = el('div', { className: 'kinds' }, rows, more); more.setAttribute('aria-expanded', 'false');
+  const tip = el('p', { className: 'kept tip', hidden: true, textContent: 'How close each move was to the best one, out of 100' });
   show('results', 'paper', el('div', { className: 'band' }, el('div', { className: 'top' }, btn([icon('arrow-left'), 'Back'], () => back('games'), 'plain'), el('h1', { className: 'serif', textContent: word === 'Draw' ? 'A draw' : `You ${word.toLowerCase()}` }), gear()),
-    el('div', { className: 'rings' }, ring(R.precision[R.me], 'You', 'var(--on-field)', speed(R.me)), calm.matches ? null : el('div', { className: 'mid' }), ring(R.precision[them], foe(R.g), 'var(--foe)', speed(them)))), turned(), kinds, el('div', { className: 'fold' }, graph(null, p => open('review', p))),
-    el('div', { className: R.errors.length ? 'pair' : 'stack' }, btn('From the start', () => open('review', 1), 'go'), R.errors.length ? btn('My mistakes', () => open('review', R.errors[0] + 1)) : null)); if (fresh && !calm.matches) { const v = app.lastElementChild; v.classList.add('fresh'); countUp(v); }
+    el('div', { className: 'rings', onclick: () => { tip.hidden = !tip.hidden; } }, ring(R.precision[R.me], 'You', 'var(--on-field)', speed(R.me)), calm.matches ? null : el('div', { className: 'mid' }), ring(R.precision[them], foe(R.g), 'var(--foe)', speed(them))), tip, kept()), turned(), kinds, el('div', { className: 'fold' }, graph(null, p => open('review', p))),
+    el('div', { className: R.errors.length ? 'pair' : 'stack' }, R.errors.length ? btn(R.errors.length === 1 ? 'My mistake' : `My ${R.errors.length} mistakes`, () => open('review', R.errors[0] + 1), 'go') : null, btn('From the start', () => open('review', 1), R.errors.length ? '' : 'go'))); if (fresh && !calm.matches) { const v = app.lastElementChild; v.classList.add('fresh'); countUp(v); }
 }
-function countUp(v) { const all = [...v.querySelectorAll('.rings text')].filter(t => +t.textContent).map(t => [t, +t.textContent]), t0 = performance.now(), step = now => { const t = Math.max(0, Math.min(1, (now - t0 - 350) / 1050)); all.forEach(([n, to]) => { n.textContent = Math.round(to * (1 - (1 - t) ** 4)); }); if (t < 1) requestAnimationFrame(step); }; step(t0); }
+// Each score rolls into place while its ring fills. The number itself stays in the ring, out of sight until then.
+function countUp(v) { for (const d of v.querySelectorAll('.dial')) { const n = d.querySelector('text').textContent; if (!/^\d+$/.test(n)) continue; const over = el('span', { className: 'reel', 'aria-hidden': 'true' }); d.classList.add('rolling'); d.append(over); setTimeout(() => roll(over, +n).then(() => d.classList.remove('rolling')), 350); } }
 // The graph is also a slider: press or drag anywhere on it to move through the game.
 function graph(start, onMove) {
   const n = R.positions.length - 1, box = el('div', { className: 'graph', role: 'slider', tabIndex: 0, 'aria-label': 'Move', 'aria-valuemin': 0, 'aria-valuemax': n }); let W = 0, H = 0, bar, now = start; const IN = 8, X = i => IN + i / n * (W - 2 * IN), Y = i => IN + (1 - mine(R.positions[i][0])) * (H - 2 * IN);
@@ -234,7 +255,7 @@ function review(p) {
   const row = c => el('div', { className: `strip ${c === R.me ? 'you' : 'foe'}` }), was = el('i', { className: 'was' }), diff = el('i'), level = el('div', { className: 'eval', role: 'img' }, was, diff), big = stage(flip()), head = el('div', { className: 'head' }), note = el('div', { className: 'note' }), acts = el('div', { className: 'acts' }), g = graph(p ?? 0, (q, still) => go(q, still));
   const prev = btn(icon('caret-left'), () => view.step(-1), '', 'Previous move'), next = btn(icon('caret-right'), () => view.step(1), '', 'Next move'), skip = btn('', () => { const i = R.errors.find(i => i + 1 > view.p); i === undefined ? finish() : go(i + 1); }, 'skip');
   const foeRow = row(flip() ? 'w' : 'b'), youRow = row(R.me), moves = moveList(go);
-  view = { p: null, mode: 'move', big, head, note, acts, g, prev, next, skip, moves, level(a, b) { const x = mine(a) * 100, y = mine(b) * 100, low = Math.min(x, y); was.style.height = low + '%'; diff.style.bottom = low + '%'; diff.style.height = Math.abs(x - y) + '%'; diff.className = y > x ? 'up' : 'down'; this.score.textContent = score(b); level.setAttribute('aria-label', `Who is winning: ${score(b)}. Your share is at the bottom.`); }, score: el('span', { className: 'score' }), foeRow, youRow };
+  view = { p: null, mode: 'move', big, head, note, acts, g, prev, next, skip, moves, level(a, b) { const x = mine(a) * 100, y = mine(b) * 100, low = Math.min(x, y); was.style.height = low + '%'; diff.style.bottom = low + '%'; diff.style.height = Math.abs(x - y) + '%'; diff.className = y > x ? 'up' : 'down'; this.score.textContent = score(b); this.score.setAttribute('aria-label', `${score(b)}. What does this mean?`); level.setAttribute('aria-label', `Who is winning: ${score(b)}. Your share is at the bottom.`); }, score: btn('', () => { if (view.mode === 'move') view.note.replaceChildren(el('span', { textContent: 'Above zero, you are ahead. 1 is about a pawn.' })); }, 'score plain'), foeRow, youRow };
   swipes(big);
   show('review', 'paper', top(via ? 'Back' : 'Results', via ? 'practice' : 'results'), foeRow, el('div', { className: 'row' }, level, big), youRow, el('div', { className: 'about' }, head, note, acts), moves, g, el('div', { className: 'steer' }, prev, next, skip));
   go(p ?? 0, true);
@@ -265,7 +286,7 @@ function go(p, still) {
 function ahead(p) { const k = R.errors.findIndex(i => i + 1 > p), n = R.errors.length; view.skip.disabled = !n; view.skip.replaceChildren(...(n && k < 0 ? ['Finish'] : ['Next mistake', el('small', { textContent: n ? `${k + 1} of ${n}` : 'none' })])); }
 function finish() {
   const n = R.errors.length, p = view.p; if (view.mode !== 'move') { view.p = null; go(p, true); } view.mode = 'done'; view.step = d => go(p + d); view.skip.disabled = true;
-  said(n === 1 ? 'That was your mistake' : 'That was your last mistake', el('span', { className: 'pill' }, icon('check-fat')), n === 1 ? 'Only one in this game' : `${n} in this game`); act(btn('Start again', () => go(R.errors[0] + 1)), via ? btn('Results', () => open('results'), 'go fill') : btn('Results', () => back('results'), 'go fill'));
+  said(n === 1 ? 'That was your mistake' : 'That was your last mistake', el('span', { className: 'pill' }, icon('check-fat')), n === 1 ? 'Only one in this game' : `${n} in this game`); act(btn('Results', () => via ? open('results') : back('results')), btn('Practise these', () => open('drill', 'game:' + R.g.key), 'go fill'));
 }
 // Swipe the board to step through the moves: left for the next one, right for the one before.
 function swipes(big) {
@@ -300,7 +321,7 @@ function attempt(i) {
     const there = view.big.set(board(m.after, { flip: flip(), marks: glide.marks, label: say(m) }), glide); said(say(m), null, 'Checking…'); const now = turn, gone = () => turn !== now || view !== here || view.mode !== 'try';
     try {
       const c = new Chess(m.after), s = c.isCheckmate() ? { over: 'mate', mate: R.me === 'w' ? 1 : -1, pv: [] } : c.isGameOver() ? { over: 'draw', cp: 0, pv: [] } : (await (await getEngine()).search(m.after, 15, 1, 1500))[0]; await there; if (gone()) return;
-      const uci = m.from + m.to + (m.promotion || ''), lost = uci === best.pv[0] ? 0 : mine(best) - mine(s), ok = lost < .03, k = ok ? 'best' : 'blunder', color = KINDS[k].color, r = C.sanLine(m.after, s.pv, 1)[0];
+      const uci = m.from + m.to + (m.promotion || ''), lost = uci === best.pv[0] ? 0 : mine(best) - mine(s), ok = lost < .03, k = ok ? 'best' : lost < .1 ? 'inaccuracy' : 'blunder', color = KINDS[k].color, r = C.sanLine(m.after, s.pv, 1)[0];
       view.big.fade(board(m.after, { flip: flip(), marks: { [m.from]: color, [m.to]: color }, badge: [m.to, k], arrows: !ok && r ? path(r, DARK) : [], label: say(m) })); view.level(best, s);
       let run = store.get('streak', 0); const id = R.g.key + i, counts = !shown.has(id); if (counts) { run = ok ? run + 1 : 0; store.set('streak', run); if (ok) shown.add(id); } const after = R.errors.find(j => j > i);
       said(say(m), ok && counts && run > 1 ? el('span', { className: 'pill streak' }, icon('sparkle'), `${run} in a row`) : null, lost === 0 ? 'Best move!' : ok ? 'That works too' : lost < .1 ? 'Close, but not quite' : 'Not that one'); act(...(ok && after !== undefined ? [btn('Back', () => leave(i), '', 'Back to your move'), btn('Try the next one', () => { view.p = null; go(after + 1, true); attempt(after); }, 'go fill')] : [btn('Again', () => attempt(i)), backToMove(i)]));
@@ -326,11 +347,15 @@ async function spread(id, e) {
   const swap = async () => { wear(id); sheet?.mark(); if (app.lastElementChild) tint(app.lastElementChild); await flow.recolour(); }; document.startViewTransition && !calm.matches ? document.startViewTransition(swap) : swap();
 }
 function shut() { if (!sheet) return; const { box, dim, back } = sheet; sheet = null; app.inert = false; box.classList.remove('on'); dim.classList.remove('on'); box.style.translate = ''; back?.isConnected && back.focus({ preventScroll: true }); setTimeout(() => { box.remove(); dim.remove(); }, calm.matches ? 0 : 420); }
+// Everything this phone remembers, as one file: for a new phone, or in case the browser clears it.
+function saveCopy() { const a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify({ retrospect: 1, saved: store.dump() })], { type: 'application/json' })), download: `retrospect-${new Date().toLocaleDateString('sv')}.json` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 function settings() {
-  if (sheet) return; const user = store.get('user'), away = () => history.back(), themes = el('div', { className: 'themes', role: 'radiogroup' }, THEMES.map(t => { const b = el('button', { type: 'button', role: 'radio', onclick: e => spread(t.id, e) }, el('i', {}, [1, 2, 3, 4, 5, 6].map(() => el('u'))), el('span', { textContent: t.name })); b.dataset.theme = t.id; return b; })), mark = () => [...themes.children].forEach(b => b.setAttribute('aria-checked', b.dataset.theme === document.documentElement.dataset.theme)); themes.setAttribute('aria-label', 'Theme'); mark();
+  if (sheet) return; const copied = el('p', { className: 'problem', role: 'status', hidden: true }), pick = el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => { let n = 0; try { const d = JSON.parse(await pick.files[0].text()); n = d.retrospect === 1 ? store.restore(d.saved) : 0; } catch {} pick.value = ''; if (n) return location.reload(); copied.hidden = false; copied.textContent = 'That is not a copy of your progress.'; } });
+  const user = store.get('user'), away = () => history.back(), themes = el('div', { className: 'themes', role: 'radiogroup' }, THEMES.map(t => { const b = el('button', { type: 'button', role: 'radio', onclick: e => spread(t.id, e) }, el('i', {}, [1, 2, 3, 4, 5, 6].map(() => el('u'))), el('span', { textContent: t.name })); b.dataset.theme = t.id; return b; })), mark = () => [...themes.children].forEach(b => b.setAttribute('aria-checked', b.dataset.theme === document.documentElement.dataset.theme)); themes.setAttribute('aria-label', 'Theme'); mark();
   const grip = el('div', { className: 'grip' }, el('h1', { textContent: 'Settings' }), btn('Done', away, 'plain')), dim = el('div', { className: 'dim', onclick: away });
   const box = el('div', { className: 'settings', role: 'dialog', tabIndex: -1 }, grip, el('div', { className: 'me' }, el('b', { textContent: user || 'No username yet' }), btn(user ? 'Change' : 'Set', () => open('home', { change: true }), 'plain')), el('h2', { textContent: 'Theme' }), themes,
     el('div', { className: 'links' }, [['bug', 'Report a bug or suggest something', 'https://github.com/Aboudi1911/retrospect/issues/new'], ['github', 'Made by Aboudi on GitHub', 'https://github.com/Aboudi1911']].map(([i, text, href]) => el('a', { href, target: '_blank', rel: 'noopener noreferrer' }, icon(i), text))),
+    el('h2', { textContent: 'Your progress' }), el('div', { className: 'pair copy' }, btn('Save a copy', saveCopy), btn('Load a copy', () => pick.click()), pick, copied),
     el('p', { className: 'credit' }, 'Compatible with Chess.com. Not affiliated or endorsed. Free, runs on your phone. ', el('a', { href: 'licences.txt', textContent: 'Licences', style: 'color:inherit' })));
   box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Settings'); sheet = { box, dim, mark, back: document.activeElement, over: (history.state?.depth || 1) - 1 }; document.body.append(dim, box); app.inert = true; box.offsetWidth; box.classList.add('on'); dim.classList.add('on'); box.focus({ preventScroll: true });
   let y = null, t0 = 0; const end = e => { if (y === null) return; const d = e.clientY - y, fast = d / Math.max(1, e.timeStamp - t0) > .5; y = null; box.style.transition = ''; if (e.type === 'pointerup' && (d > 90 || d > 20 && fast)) away(); else box.style.translate = ''; }; // drag it down to close it
@@ -339,4 +364,5 @@ function settings() {
 addEventListener('keydown', e => { if (e.key === 'Escape' && sheet) history.back(); });
 
 wear(store.get('theme'));
-fetch('pieces.svg').then(r => r.text()).then(t => { document.getElementById('sprite').append(document.importNode(new DOMParser().parseFromString(t, 'image/svg+xml').documentElement, true)); history.replaceState({ name: 'home', depth: 0 }, ''); home(); opening(app.firstElementChild, t).finally(() => setTimeout(() => flow.prepare(t), calm.matches ? 0 : 2900)); });
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {})); // practice works without a connection
+fetch('pieces.svg').then(r => r.text()).then(t => { document.getElementById('sprite').append(document.importNode(new DOMParser().parseFromString(t, 'image/svg+xml').documentElement, true)); const dare = /^#try=([\w-]+)$/.exec(location.hash)?.[1]; history.replaceState({ name: 'home', depth: 0 }, '', location.pathname + location.search); if (dare) { open('dare', dare, true); return flow.prepare(t); } home(); opening(app.firstElementChild, t).finally(() => setTimeout(() => flow.prepare(t), calm.matches ? 0 : 2900)); });

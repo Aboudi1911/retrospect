@@ -63,7 +63,8 @@ function piece(id, scale, size, tint) {
   pieces.set(key, c); return c;
 }
 // Safari can't tell a picture's size in the screen's own pixels, and refuses to be asked, so there it is worked out.
-const sized = (list, size) => { for (const e of list) { e.target.size = size(e); e.target.paint(); } if (list.some(e => e.target.matches('.logo'))) snap(); };
+const sized = (list, size) => { for (const e of list) { if (!e.target.paint) continue; e.target.size = size(e); e.target.paint(); } // (Safari still reports pictures that are long gone)
+  if (list.some(e => e.target.matches('.logo'))) snap(); };
 let watch, box = 'device-pixel-content-box'; try { watch = new ResizeObserver(list => sized(list, ({ devicePixelContentBoxSize: [b] }) => [b.inlineSize, b.blockSize])); watch.observe(document.documentElement, { box }); watch.unobserve(document.documentElement); }
 catch { box = 'content-box'; watch = new ResizeObserver(list => sized(list, ({ contentRect: r }) => [r.width, r.height].map(v => Math.round(v * devicePixelRatio)))); }
 export function crisp(svg) {

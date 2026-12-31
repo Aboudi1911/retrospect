@@ -3,7 +3,8 @@ import { explain } from './lib/captions.js';
 import { Chess } from './lib/chess.js';
 import { isBad } from './lib/kinds.js';
 import * as store from './store.js';
-const V = 2, WORTH = { blunder: 3, mistake: 2, inaccuracy: 1 }; export const NAMES = { 3: 'blunder', 2: 'mistake', 1: 'inaccuracy' };
+const V = 3, WORTH = { blunder: 3, mistake: 2, inaccuracy: 1 }; export const NAMES = { 3: 'blunder', 2: 'mistake', 1: 'inaccuracy' };
+const GOOD = new Set(['brilliant', 'great', 'best', 'excellent', 'only']); // the answers that really punish a slip
 const WORDS = { // how each slip reads
   taken: 'You leave pieces to be taken', trade: 'You lose out in trades', threat: 'You miss their threats', fork: 'Two of your pieces get hit at once', mated: 'You let them checkmate you', mate: 'You miss checkmates', free: 'You miss free pawns and pieces', lead: 'You let winning positions slip' };
 function slip(x) {
@@ -20,16 +21,17 @@ function speeds(game, kinds, me) {
 export function learn({ g, game, positions, me, kinds, errors }) {
   const who = (me === 'w' ? g.white : g.black) || '', last = kinds.findLastIndex(k => k === 'book');
   const errs = errors.map(i => ({ p: i + 1, kind: slip(explain(game, positions, i, me)), worth: WORTH[kinds[i]], fen: game.fens[i], uci: game.moves[i].uci, best: positions[i][0].pv?.[0], s: { cp: positions[i][0].cp, mate: positions[i][0].mate } }));
-  const chances = kinds.flatMap((k, i) => isBad(k) && game.moves[i].color !== me && kinds[i + 1] ? [{ p: i + 2, hit: !isBad(kinds[i + 1]) }] : []);
-  store.keep('habit:', g.key, { v: V, who: who.toLowerCase(), at: g.at || Date.now(), g, errs, chances, book: Math.ceil((last + 1) / 2), pace: speeds(game, kinds, me) }, 60);
+  const chances = kinds.flatMap((k, i) => isBad(k) && game.moves[i].color !== me && kinds[i + 1] ? [{ p: i + 2, hit: GOOD.has(kinds[i + 1]) }] : []);
+  const rec = { v: V, who: who.toLowerCase(), at: g.at || Date.now(), g, errs, chances, book: Math.ceil((last + 1) / 2), pace: speeds(game, kinds, me), goal: store.get('habit:' + g.key)?.goal, moves: game.moves.length };
+  store.keep('habit:', g.key, rec, 60); aim(rec);
 }
 export const knows = key => store.get('habit:' + key)?.v === V;
-export const records = user => store.all('habit:').map(([, h]) => h).filter(h => h.v === V && h.who === user?.toLowerCase());
+export const records = user => store.all('habit:').map(([, h]) => h).filter(h => h.v > 1 && h.who === user?.toLowerCase());
 const each = (list, f) => list.flatMap(r => r.errs.map(e => ({ ...e, g: r.g, r }))).filter(f);
 // Every slip that came up in at least two of your games, the costliest first.
 export function habits(list) {
   const sum = {}; for (const e of each(list, e => e.kind)) { const s = sum[e.kind] ??= { text: WORDS[e.kind], worth: 0, times: 0, in: new Set(), all: [] }; s.worth += e.worth; s.times++; s.in.add(e.g.key); s.all.push(e); }
-  return Object.values(sum).filter(s => s.in.size > 1).sort((a, b) => b.worth - a.worth).map(s => ({ ...s, games: s.in.size }));
+  return Object.values(sum).filter(s => s.in.size > 1).sort((a, b) => b.worth - a.worth).map(s => ({ ...s, kind: s.all[0].kind, games: s.in.size }));
 }
 // How often you made them pay for a slip, and the times you did not.
 export function chances(list) {
@@ -41,8 +43,10 @@ export function pace(list) {
 }
 // ---------- Practice. A mistake you put right comes back after 3 days, then 10, then 30, and then leaves you alone. ----------
 const DAY = 864e5, REST = [3, 10, 30], id = e => 'drill:' + e.g.key + '#' + e.p;
-export const drills = list => each(list, e => { if (e.worth < 2 || !e.best) return false; const d = store.get(id(e)); return !d || d.n <= REST.length && d.at <= Date.now(); }).sort((a, b) => b.worth - a.worth || b.g.at - a.g.at);
-export function drilled(e, ok) { const n = ok ? (store.get(id(e))?.n || 0) + 1 : 0; store.set(id(e), { n, at: Date.now() + (ok ? REST[n - 1] ?? 0 : 1) * DAY }); }
+const due = e => { const d = store.get(id(e)); return !d || d.n <= REST.length && d.at <= Date.now(); };
+export const last = e => store.get(id(e))?.at || 0; // the ones you have not practised yet come first
+export const drills = list => each(list, e => { return e.worth > 1 && e.best && due(e); }).sort((a, b) => b.worth - a.worth || b.g.at - a.g.at);
+export function drilled(e, ok) { if (ok && !due(e)) return; const n = ok ? (store.get(id(e))?.n || 0) + 1 : 0; store.set(id(e), { n, at: Date.now() + (ok ? REST[n - 1] ?? 0 : 1) * DAY }); }
 // ---------- Openings, from every finished game in your list, reviewed or not. ----------
 const PLURAL = { Queens: "Queen's", Kings: "King's", Bishops: "Bishop's", Birds: "Bird's", Petrovs: "Petrov's", Alekhines: "Alekhine's", Philidors: "Philidor's" };
 export function family(name) { const m = /^.*?\b(Defense|Opening|Game|Gambit|Attack|System|Countergambit)\b( (?:Declined|Accepted))?/.exec(name.split(':')[0]); return (m ? m[0] : name.split(/[:,]/)[0]).replace(/^(\w+)(?= )/, w => PLURAL[w] || w).trim(); }
@@ -51,3 +55,21 @@ export function openings(games, name) {
   return Object.values(sum).map(s => ({ ...s, score: (s.won + s.drew / 2) / s.all.length })).sort((a, b) => b.all.length - a.all.length || b.score - a.score);
 }
 export const played = (fen, uci) => new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+
+// ---------- One thing to watch in your next game: the slip that costs you most. Three games without it, and the next one takes its place. ----------
+export const GOALS = { taken: 'Check what they can take', trade: 'Count before you trade', threat: 'Ask what they want', fork: 'Watch for double attacks', mated: 'Look after your king', mate: 'Look for checkmate', free: 'Take what is free', lead: 'Ahead? Keep it simple' };
+export const RUN = 3;
+export const goal = who => { const g = store.get('goal'); return g && g.who === who?.toLowerCase() ? g : null; };
+function aim(rec) {
+  const list = records(rec.who).sort((a, b) => b.g.at - a.g.at); let now = goal(rec.who);
+  if (now && !rec.goal && rec.g.at > now.at && rec.moves >= 20) { // the first look at a game you played with this goal
+    const times = rec.errs.filter(e => e.kind === now.kind).length; now.run = times ? 0 : now.run + 1; rec.goal = { kind: now.kind, times, run: now.run }; store.set('habit:' + rec.g.key, rec); store.set('goal', now);
+  }
+  if (now && now.run < RUN) return; const cost = {}; for (const r of list.slice(0, 10)) for (const e of r.errs) if (e.kind && e.kind !== now?.kind) cost[e.kind] = (cost[e.kind] || 0) + e.worth;
+  const kind = Object.keys(cost).sort((a, b) => cost[b] - cost[a])[0]; if (kind) store.set('goal', { who: rec.who, kind, at: Date.now(), run: 0 }); else if (now) store.set('goal', { ...now, at: Date.now(), run: 0 });
+}
+// How often a slip came up in your latest games, and in as many before them.
+export function trend(list, kind) {
+  const all = [...list].sort((a, b) => b.g.at - a.g.at), n = Math.min(10, all.length >> 1), sum = some => some.reduce((a, r) => a + r.errs.filter(e => e.kind === kind).length, 0); return n < 4 ? null : { n, now: sum(all.slice(0, n)), before: sum(all.slice(n, 2 * n)) };
+}
+export const slipText = kind => WORDS[kind];

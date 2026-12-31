@@ -1,6 +1,6 @@
 // One board, all the way through: it lifts out of the game you tap, plays that game while it is analysed, sits between the two scores, and lies flat to become the board you step through.
 // The dark area behind it is one sheet, which grows and shrinks from one screen to the next. This also moves every other pair of screens, except the first screen and your games (morph.js).
-import { board3d, FINAL } from './board3d.js';
+import { board3d, FINAL } from './lib/board3d.js';
 import { Chess } from './lib/chess.js';
 const RAD = Math.PI / 180, FLY = 950, EACH = 420, lerp = (a, b, t) => a + (b - a) * t, clamp = t => Math.max(0, Math.min(1, t)), ease = t => t < .5 ? 4 * t ** 3 : 1 - 4 * (1 - t) ** 3;
 const quiet = matchMedia('(prefers-reduced-motion:reduce)'), box = n => n.getBoundingClientRect(), canvas = Object.assign(document.createElement('canvas'), { className: 'fly' }); canvas.setAttribute('aria-hidden', 'true');

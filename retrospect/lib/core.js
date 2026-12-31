@@ -110,9 +110,9 @@ function finished(fen) {
 export async function analyse(game, engine, depth, onStep = () => {}, stopped = () => false) {
   const n = game.fens.length, positions = Array(n);
   const look = async (i, d, ms) => { const end = finished(game.fens[i]); positions[i] = end ? [end] : await engine.search(game.fens[i], d, 2, ms); };
-  for (let i = n - 1; i >= 0; i--) {
+  for (let i = 0; i < n; i++) { // from the first move to the last, so the board and the graph can follow the game as it was played
     if (stopped()) return null;
-    await look(i, depth); onStep(n - i, n);
+    await look(i, depth); onStep(i + 1, n, false, positions[i]);
   }
   const redo = new Set();
   grade(game, positions).forEach((g, i) => { if (isError(g.grade)) redo.add(i).add(i + 1); });
