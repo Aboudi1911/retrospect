@@ -33,6 +33,7 @@ function spot(v) {
   if (stage) return { c: flat(box(stage)), men: game.all[now3d.ply], hide: stage };
   if (mid || art) { const b = box(mid || art), s = b.width / 1200, P = 41 * RAD, up = 8 * Math.sin(45 * RAD), dist = FINAL.dist + up * Math.cos(P), zoom = 1937.4 * s, c = { x: 4, y: 4, z: 0, turn: game.black ? 225 : 45, pitch: 41, flat: 0, far: 1 / dist, size: zoom / dist, sx: b.left - X0 + 600.5 * s, sy: b.top - Y0 + 708 * s - up * Math.sin(P) * zoom / dist };
     return mid ? { c: { ...c, pitch: 44, size: b.width / 12.1, sx: b.left - X0 + b.width / 2, sy: b.top - Y0 + b.height * .5 }, men: game.all[game.n], mid } : { c, men: game.all[0], art }; }
+  const set = v.querySelector('.setup.full'), last = v.querySelector('.final .board'); if (set) return { c: flat(box(set)), men: game.all[0], hide: set }; if (last) return { c: { ...flat(box(last)), turn: 0 }, men: game.all[game.n], hide: last };
   const t = thumbOf(v), l = t?.closest('.list'), b = t && box(t); if (!b || !b.width || l && (b.top < box(l).top - 20 || b.bottom > box(l).bottom + 20)) return null; return { c: flat(b), men: game.all[game.n], hide: t };
 }
 const slow = ms => { const t = clamp(ms / 2500); return ms - 2500 * (t - t * t / 2); };

@@ -14,6 +14,7 @@ import { el, svg, btn, man, board, path, gliding, stage, ring, icon, sign, calm 
 import { opening } from './opening.js';
 import { change, unfold } from './morph.js';
 import * as flow from './flow.js';
+import { learn, knows, habit } from './habits.js';
 
 const app = document.getElementById('app'), BEST = 'var(--better-move)', LAST = 'var(--last)', DARK = 'var(--reply)';
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }, WORD = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen' };
@@ -55,14 +56,20 @@ function home(trouble) {
     } }, el('label', { htmlFor: 'user', textContent: 'Your Chess.com username' }), input, send, btn([clip(), 'Paste a game'], () => open('paste'), 'shade'), said);
     return show('home', 'dark', art(), brand, form);
   }
-  const slot = el('div', {}, el('div', { className: 'latest ghost' })), now = turn + 1;
+  const slot = el('div', {}, el('div', { className: 'latest ghost' })), now = turn + 1, slip = habit(user);
+  // The latest time it happened, straight on the board.
+  const see = async () => { let all = []; try { all = await fetchGames(); } catch {} if (turn !== now) return; const g = all.find(g => g.key === slip.key); if (g) look(g, slip.p); else { said.textContent = 'That game is no longer in your list.'; } }, said = slip && el('small', { textContent: `${slip.times} times in ${slip.games} games` });
   show('home', 'dark', art(), el('div', { className: 'brand' }, ...brand.childNodes), el('div', { className: 'me' }, el('b', { textContent: user }), btn('Change', () => home({ change: true }), 'plain')), slot,
-    el('div', { className: 'pair' }, btn('All my games', () => open('games'), 'shade'), btn([clip(), 'Paste'], () => open('paste'), 'shade', 'Paste a game')));
+    el('div', { className: 'pair' }, btn('All my games', () => open('games'), 'shade'), btn([clip(), 'Paste'], () => open('paste'), 'shade', 'Paste a game')), slip ? btn([el('span', { className: 'who' }, el('em', { textContent: 'Your most common slip' }), el('b', { textContent: slip.text }), said), icon('caret-right')], see, 'shade habit') : null);
   fetchGames().then(all => {
-    if (turn !== now) return; const g = all[0]; if (!g) return slot.replaceChildren(el('p', { className: 'quiet', style: 'height:108px;display:grid;place-items:center', textContent: 'No finished games yet.' }));
-    const [word] = outcome(g), b = btn([thumb(g), el('span', { className: 'who' }, el('em', { className: outcome(g)[1], textContent: `Latest game: ${word.toLowerCase()}` }), el('b', { textContent: foe(g) }), el('small', { textContent: [pace(g), when(g.at)].filter(Boolean).join('  ·  ') })), el('span', { className: 'act', textContent: 'Review' })], () => look(g), 'latest'); b.dataset.key = g.key; slot.replaceChildren(b);
+    backfill(all); if (turn !== now) return; const g = all[0]; if (!g) return slot.replaceChildren(el('p', { className: 'quiet', style: 'height:108px;display:grid;place-items:center', textContent: 'No finished games yet.' }));
+    const [word] = outcome(g), b = btn([thumb(g), el('span', { className: 'who' }, el('em', { className: outcome(g)[1], textContent: `Latest game: ${word.toLowerCase()}` }), el('b', { textContent: foe(g) }), el('small', { textContent: [pace(g), when(g.at)].filter(Boolean).join('  ·  ') })), el('span', { className: 'act', textContent: 'Review' })], () => look(g), `latest ${outcome(g)[1] || 'drew'}`); b.dataset.key = g.key; slot.replaceChildren(b);
   }, e => { if (turn === now) slot.replaceChildren(btn([el('span', { className: 'who' }, el('b', { textContent: e.paused ? 'Daily game running' : 'Could not get your games' }), el('small', { textContent: e.message })), el('span', { className: 'act', textContent: 'Try again' })], () => home(), 'latest')); });
 }
+
+// Games reviewed before this was kept are read once more, quietly, one at a time.
+let filling = false;
+function backfill(all) { if (filling) return; filling = true; const rest = all.filter(g => store.get('done:' + g.key) && !knows(g.key)), one = () => { const g = rest.shift(); if (!g) { filling = false; return; } try { const game = C.loadGame(g.pgn), had = store.get('look:' + C.gameId(game)); if (had) learn(judged(g, game, had.positions)); } catch {} setTimeout(one, 60); }; setTimeout(one, 1500); }
 
 // ---------- Your games ----------
 const outcome = g => g.result === '1/2-1/2' ? ['Draw', ''] : (g.result === '1-0') === (g.me === 'w') ? ['Won', 'won'] : ['Lost', 'lost'];
@@ -96,7 +103,7 @@ function list() {
   setTimeout(() => { waited = !box.querySelector('.game'); }, 60);
   fetchGames().then(all => {
     if (turn !== now) return; if (!all.length) return box.replaceChildren(el('div', { className: 'middle' }, el('p', { className: 'quiet', textContent: 'No finished games yet.' })));
-    box.replaceChildren(...all.map(g => { const [word, cls] = outcome(g), had = store.get('done:' + g.key); const b = btn([thumb(g), el('span', { className: 'who' }, el('em', { className: cls, textContent: word }), el('b', { textContent: foe(g) }), el('small', { textContent: [pace(g), when(g.at)].filter(Boolean).join('  ·  ') })), had ? el('span', { className: 'done', title: 'Your accuracy' }, icon('check-fat'), String(had.score)) : null, icon('caret-right')], () => look(g), 'game'); b.dataset.key = g.key; return b; })); if (moved || waited) scrolled = 0; else box.scrollTop = scrolled; box.onscroll = () => { scrolled = box.scrollTop; }; if (moved || waited) unfold(box, moved && !waited ? 230 : 0);
+    box.replaceChildren(...all.map(g => { const [word, cls] = outcome(g), had = store.get('done:' + g.key); const b = btn([thumb(g), el('span', { className: 'who' }, el('em', { className: cls, textContent: word }), el('b', { textContent: foe(g) }), el('small', { textContent: [pace(g), when(g.at)].filter(Boolean).join('  ·  ') })), had ? el('span', { className: 'done', title: 'Your accuracy' }, icon('check-fat'), String(had.score)) : null, icon('caret-right')], () => look(g), `game ${cls || 'drew'}`); b.dataset.key = g.key; return b; })); if (moved || waited) scrolled = 0; else box.scrollTop = scrolled; box.onscroll = () => { scrolled = box.scrollTop; }; if (moved || waited) unfold(box, moved && !waited ? 230 : 0);
   }, e => { if (turn === now) box.replaceChildren(el('div', { className: 'middle' }, el('h1', { textContent: e.paused ? 'You have a Daily game running' : 'That did not work' }), el('p', { className: 'quiet', textContent: e.message }), btn('Try again', list, 'go'))); });
 }
 
@@ -106,9 +113,10 @@ function paste() {
   area.setAttribute('aria-label', 'Your game as PGN'); area.hidden = true; area.addEventListener('input', () => { if (/\]\s[\s\S]*\d\.\s*\S/.test(area.value)) take(area.value); });
   const share = svg('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, ...[[6, 12], [17, 6], [17, 18]].map(([cx, cy]) => svg('circle', { cx, cy, r: 2.6 })), svg('path', { d: 'M8.4 10.8L14.700 7.300M8.4 13.200l6.300 3.500' }));
   const line = d => svg('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'aria-hidden': 'true' }, svg('path', { d })), glass = line('M15.500 15.500L20.500 20.500M4 10.500a6.500 6.500 0 1 0 13 0a6.500 6.500 0 1 0-13 0'), dots = line('M4 7h16M4 12h16M4 17h16');
+  const setup = el('div', { className: 'setup' }, board('8/8/8/8/8/8/8/8 w - - 0 1', { letters: false, label: 'Your game goes here' }));
   const take = text => { const t = pasted(text); if (t) { said.textContent = t; area.value = ''; } };
-  const press = async () => { let text = ''; try { text = await navigator.clipboard.readText(); } catch { area.hidden = false; area.focus(); said.textContent = 'Hold your finger in the box, then choose Paste.'; return; } take(text); };
-  show('paste', 'paper', top('Back', 'home', false), el('h1', { textContent: 'Paste a game' }), el('div', { className: 'steps' }, (/android/i.test(navigator.userAgent) ? [[dots, 'More'], ['PGN', 'Export PGN'], [clip(), 'Copy']] : [[glass, 'Analysis'], [share, 'Options, Share'], [clip(), 'Copy']]).map(([pic, text], i) => el('div', {}, el('span', {}, pic), `${i + 1}. ${text}`))), el('p', { className: 'quiet', textContent: 'In the Chess.com app, on your finished game.' }), area, said,
+  const press = async () => { let text = ''; try { text = await navigator.clipboard.readText(); } catch { area.hidden = false; setup.hidden = true; area.focus(); said.textContent = 'Hold your finger in the box, then choose Paste.'; return; } take(text); };
+  show('paste', 'paper', top('Back', 'home', false), el('h1', { textContent: 'Paste a game' }), el('div', { className: 'steps' }, (/android/i.test(navigator.userAgent) ? [[dots, 'More'], ['PGN', 'Export PGN'], [clip(), 'Copy']] : [[glass, 'Analysis'], [share, 'Options, Share'], [clip(), 'Copy']]).map(([pic, text], i) => el('div', {}, el('span', {}, pic), `${i + 1}. ${text}`))), el('p', { className: 'quiet', textContent: 'In the Chess.com app, on your finished game.' }), area, said, setup,
     el('div', { className: 'stack push' }, btn([clip(), 'Paste'], press, 'go tall'), btn('Choose a file', () => file.click()), file));
 }
 // Returns what is wrong with the text, or nothing once it is on its way.
@@ -122,9 +130,14 @@ function pasted(text) {
   const go = async me => { const one = g(me); store.keep('game:', one.key.slice(5), one, 60); games = null; const now = turn; const name = store.get('user') || (/[a-z]/i.test(one[me === 'w' ? 'white' : 'black']) && /chess\.com/i.test(t.Site || t.Link || '') ? one[me === 'w' ? 'white' : 'black'] : null);
     try { if (name && (await G.runningGames(name)).length) { if (turn === now) problem('You have a Daily game running', paused().message, btn('Your games', () => open('games', null, true), 'go')); return; } } catch (e) { if (turn === now) problem('That did not work', e.message, btn('Try again', () => go(me), 'go')); return; }
     if (turn === now) look(one); };
-  const user = store.get('user'), me = same(t.White, user) ? 'w' : same(t.Black, user) ? 'b' : null; if (user && me) { go(me); return; }
+  const user = store.get('user'), me = same(t.White, user) ? 'w' : same(t.Black, user) ? 'b' : null; if (user && me) { const now = turn; fill(game.fens[0], me).then(() => { if (turn === now) go(me); }); return; }
   show('paste', 'paper', top('Back', 'home', false), el('h1', { textContent: 'Which side were you?' }), el('div', { className: 'final' }, board(game.fens.at(-1), { letters: false, label: 'Final position' })),
     el('div', { className: 'pair sides push' }, [['w', t.White, 'White'], ['b', t.Black, 'Black']].map(([c, name, side]) => btn([man(c + 'k'), name && name !== '?' ? name : side], () => go(c), '', `${side}: ${name || ''}`))));
+}
+// The game's pieces drop onto the empty board of the Paste screen.
+async function fill(fen, me) {
+  const box = document.querySelector('.setup'); if (!box || calm.matches || !box.offsetHeight) return; const all = new Chess(fen).board().flat().filter(Boolean).map((p, n) => { const x = 'abcdefgh'.indexOf(p.square[0]), y = 8 - p.square[1], c = man(p.color + p.type); c.style.left = (me === 'b' ? 7 - x : x) * 12.5 + '%'; c.style.top = (me === 'b' ? 7 - y : y) * 12.5 + '%'; return c; });
+  box.append(el('div', { className: 'over' }, all)); box.classList.add('full'); await Promise.all(all.map((c, n) => c.animate([{ opacity: 0, transform: 'translateY(-60%) scale(1.25)' }, { opacity: 1, transform: 'none' }], { duration: 340, delay: n * 16, easing: 'cubic-bezier(.3,.75,.1,1)', fill: 'backwards' }).finished)).catch(() => {});
 }
 const ended = t => { const m = /^(\d{4})\.(\d\d)\.(\d\d) (\d\d:\d\d:\d\d)/.exec(`${t.EndDate || t.UTCDate || ''} ${t.EndTime || t.UTCTime || ''}`); return m ? Date.parse(`${m[1]}-${m[2]}-${m[3]}T${m[4]}Z`) || 0 : 0; };
 
@@ -138,11 +151,11 @@ function getEngine() {
   })().catch(e => { engine = null; throw e; });
 }
 let last = Promise.resolve(); // one analysis at a time: a new one waits until the one before has stopped
-function look(g) {
+function look(g, p) { // `p` opens a move at once, when the game has been reviewed
   let game; try { game = C.loadGame(g.pgn); } catch (e) { return problem('That did not work', /^This is a|^There are no/.test(e.message) ? e.message : 'This game could not be read.', btn('Back', () => back('games'), 'go')); }
   if (!G.hasEnded(game.tags)) return problem('This game is not over', 'Come back when it has finished.');
   const full = game.moves.map((m, i) => new Chess(game.fens[i]).move(m.san)); flow.load(g.key, full, game.fens[0], g.me === 'b');
-  const key = 'look:' + C.gameId(game), had = store.get(key); if (had) { ready(g, game, had.positions); return open('results'); }
+  const key = 'look:' + C.gameId(game), had = store.get(key); if (had) { ready(g, game, had.positions); return p ? open('review', p) : open('results'); }
   const from = history.state; history.pushState({ name: from?.name || 'home', arg: null, depth: (from?.depth || 0) + 1 }, ''); // Back stops the analysis
   const n = game.fens.length, seen = Array(n).fill(null), fill = el('i'), count = el('span', { textContent: '' }), title = el('h1', { className: 'serif', textContent: 'Getting ready' }), W = 358, H = 84, pic = svg('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
   show('working', 'dark', el('div', { className: 'top' }, btn([icon('arrow-left'), 'Stop'], () => history.back(), 'plain')), art(), el('div', { className: 'live push' }, pic), el('div', { className: 'count', role: 'status' }, title, count), el('div', { className: 'bar' }, fill));
@@ -162,10 +175,12 @@ function look(g) {
     finally { document.removeEventListener('visibilitychange', stay); lock?.release().catch(() => {}); }
   });
 }
+function judged(g, game, positions) {
+  const grades = C.grade(game, positions), kinds = grades.map((_, i) => kindOf(game, grades, i)), me = g.me; return { g, game, positions, me, grades, kinds, errors: kinds.map((_, i) => i).filter(i => isBad(kinds[i]) && game.moves[i].color === me) };
+}
 function ready(g, game, positions) {
-  const grades = C.grade(game, positions), kinds = grades.map((_, i) => kindOf(game, grades, i)), me = g.me, precision = C.accuracy(game, positions);
-  R = { g, game, positions, me, grades, kinds, precision, full: game.moves.map((m, i) => new Chess(game.fens[i]).move(m.san)), errors: kinds.map((_, i) => i).filter(i => isBad(kinds[i]) && game.moves[i].color === me) };
-  if (precision[me] != null) store.keep('done:', g.key, { score: Math.round(precision[me]), at: Date.now() }, 200);
+  R = { ...judged(g, game, positions), precision: C.accuracy(game, positions), full: game.moves.map((m, i) => new Chess(game.fens[i]).move(m.san)) }; const mark = R.precision[R.me];
+  if (mark != null) store.keep('done:', g.key, { score: Math.round(mark), at: Date.now() }, 200); learn(R);
 }
 
 // ---------- Results ----------
@@ -206,9 +221,10 @@ const score = s => { const up = flip() ? -1 : 1; if (s.over) return s.over === '
 const pill = k => el('span', { className: 'pill' }, sign(k), KINDS[k].name), spent = i => R.game.spent[i] == null ? '' : clockText(R.game.spent[i]);
 function review(p) {
   const row = c => el('div', { className: `strip ${c === R.me ? 'you' : 'foe'}` }), was = el('i', { className: 'was' }), diff = el('i'), level = el('div', { className: 'eval', role: 'img' }, was, diff), big = stage(flip()), head = el('div', { className: 'head' }), note = el('div', { className: 'note' }), acts = el('div', { className: 'acts' }), g = graph(p ?? 0, (q, still) => go(q, still));
-  const prev = btn(icon('caret-left'), () => view.step(-1), '', 'Previous move'), next = btn(icon('caret-right'), () => view.step(1), '', 'Next move'), skip = btn('Next mistake', () => go((R.errors.find(i => i + 1 > view.p) ?? R.errors[0]) + 1)); skip.disabled = !R.errors.length;
+  const prev = btn(icon('caret-left'), () => view.step(-1), '', 'Previous move'), next = btn(icon('caret-right'), () => view.step(1), '', 'Next move'), skip = btn('', () => { const i = R.errors.find(i => i + 1 > view.p); i === undefined ? finish() : go(i + 1); }, 'skip');
   const foeRow = row(flip() ? 'w' : 'b'), youRow = row(R.me), moves = moveList(go);
-  view = { p: null, mode: 'move', big, head, note, acts, g, prev, next, moves, level(a, b) { const x = mine(a) * 100, y = mine(b) * 100, low = Math.min(x, y); was.style.height = low + '%'; diff.style.bottom = low + '%'; diff.style.height = Math.abs(x - y) + '%'; diff.className = y > x ? 'up' : 'down'; this.score.textContent = score(b); level.setAttribute('aria-label', `Who is winning: ${score(b)}. Your share is at the bottom.`); }, score: el('span', { className: 'score' }), foeRow, youRow };
+  view = { p: null, mode: 'move', big, head, note, acts, g, prev, next, skip, moves, level(a, b) { const x = mine(a) * 100, y = mine(b) * 100, low = Math.min(x, y); was.style.height = low + '%'; diff.style.bottom = low + '%'; diff.style.height = Math.abs(x - y) + '%'; diff.className = y > x ? 'up' : 'down'; this.score.textContent = score(b); level.setAttribute('aria-label', `Who is winning: ${score(b)}. Your share is at the bottom.`); }, score: el('span', { className: 'score' }), foeRow, youRow };
+  swipes(big);
   show('review', 'paper', top('Results', 'results'), foeRow, el('div', { className: 'row' }, level, big), youRow, el('div', { className: 'about' }, head, note, acts), moves, g, el('div', { className: 'steer' }, prev, next, skip));
   go(p ?? 0, true);
 }
@@ -223,19 +239,32 @@ const said = (title, right, text, link) => { view.head.replaceChildren(el('h1', 
 const act = (...list) => view.acts.replaceChildren(...list);
 function go(p, still) {
   clearInterval(player); const n = R.game.moves.length; p = Math.max(0, Math.min(n, p)); flow.now3d.ply = p; const from = view.mode === 'move' ? view.p : null; if (from === p) return;
-  Object.assign(view, { p, mode: 'move', step: d => go(view.p + d) }); view.prev.disabled = !p; view.next.disabled = p === n; view.g.set(p); view.moves.set(p); strips(p);
+  Object.assign(view, { p, mode: 'move', step: d => go(view.p + d) }); view.prev.disabled = !p; view.next.disabled = p === n; view.g.set(p); view.moves.set(p); strips(p); ahead(p);
   history.replaceState({ ...history.state, arg: p }, '');
   const undo = !still && from === p + 1 ? R.full[p] : null;
   if (!p) { view.big.set(board(R.game.fens[0], { flip: flip(), label: 'Starting position' }), undo && gliding(undo, {}, true)); view.level(R.positions[0][0], R.positions[0][0]); said('Start', null, C.openingName(R.game.tags)); return act(); }
   const i = p - 1, m = R.full[i], k = R.kinds[i], bad = isBad(k), own = m.color === R.me, ink = bad ? KINDS[k].arrow : LAST, marks = { [m.from]: ink, [m.to]: ink }, x = bad ? explain(R.game, R.positions, i, R.me) : null;
   view.big.set(board(m.after, { flip: flip(), marks, badge: [m.to, k], label: `${say(m)}. ${KINDS[k].name}` }), still ? null : undo ? gliding(undo, marks, true) : gliding(m, marks)); view.level(R.positions[i][0], R.positions[p][0]);
-  said(say(m), pill(k), bad ? x.you : [`Move ${m.before.split(' ')[5]}`, own ? 'You' : foe(R.g), spent(i)].filter(Boolean).join('  ·  '), bad && own && x.best ? btn('Try it', () => attempt(i), 'plain') : null);
+  said(say(m), pill(k), bad ? x.you : [`Move ${m.before.split(' ')[5]}`, own ? 'You' : foe(R.g), spent(i)].filter(Boolean).join('  ·  '));
   const best = C.betterThan(R.game, R.positions, i);
-  act(...(!bad ? [((b) => { b.disabled = !best; return b; })(btn([icon('star'), 'Best move'], () => better(i), 'go fill'))] : [btn(x.missed ? 'Watch the mate' : 'Watch why', () => watch(i, x.missed)), x.best ? btn(own ? 'What you could have played' : 'What they could have played', () => better(i), 'go fill') : null].filter(Boolean)));
+  act(...(!bad ? [((b) => { b.disabled = !best; return b; })(btn([icon('star'), 'Best move'], () => better(i), 'go fill'))] : [btn(x.missed ? 'Watch the mate' : 'Watch why', () => watch(i, x.missed)), x.best ? btn([icon('star'), 'Best move'], () => better(i), own ? '' : 'go fill') : null, x.best && own ? btn('Try it', () => attempt(i), 'go fill') : null].filter(Boolean)));
+}
+// The button says which mistake is next, and ends when there are no more.
+function ahead(p) { const k = R.errors.findIndex(i => i + 1 > p), n = R.errors.length; view.skip.disabled = !n; view.skip.replaceChildren(...(n && k < 0 ? ['Finish'] : ['Next mistake', el('small', { textContent: n ? `${k + 1} of ${n}` : 'none' })])); }
+function finish() {
+  const n = R.errors.length, p = view.p; if (view.mode !== 'move') { view.p = null; go(p, true); } view.mode = 'done'; view.step = d => go(p + d); view.skip.disabled = true;
+  said(n === 1 ? 'That was your mistake' : 'That was your last mistake', el('span', { className: 'pill' }, icon('check-fat')), n === 1 ? 'Only one in this game' : `${n} in this game`); act(btn('Start again', () => go(R.errors[0] + 1)), btn('Results', () => back('results'), 'go fill'));
+}
+// Swipe the board to step through the moves: left for the next one, right for the one before.
+function swipes(big) {
+  let x = 0, y = 0, id = null; big.addEventListener('pointerdown', e => { if (view.mode === 'try') return; id = e.pointerId; try { big.setPointerCapture(id); } catch {} x = e.clientX; y = e.clientY; });
+  big.addEventListener('pointermove', e => { if (e.pointerId !== id || !e.buttons) return; const dx = e.clientX - x, dy = e.clientY - y; if (Math.abs(dx) < 28 || Math.abs(dx) < 1.3 * Math.abs(dy)) return; id = null; (dx < 0 ? view.next : view.prev).click(); }); // it steps as soon as the finger's direction is clear
 }
 const backToMove = i => btn(R.full[i].color === R.me ? 'Back to your move' : 'Back to their move', () => leave(i), 'go fill');
 const leave = i => { view.p = null; go(i + 1, true); };
+const shown = new Set(); // moves whose answer you have seen, or already found: they no longer count for the streak
 function better(i) {
+  shown.add(R.g.key + i);
   clearInterval(player); const x = explain(R.game, R.positions, i, R.me), m = x.best, was = R.full[i]; view.mode = 'better'; view.step = d => go(view.p + d); view.level(R.positions[i][0], R.positions[i][0]); strips(i);
   view.big.set(board(m.before, { flip: flip(), arrows: [...path(was, KINDS[R.kinds[i]].arrow), ...path(m, BEST)], badge: [m.to, 'best'], turned: m.from, label: `Better: ${say(m)}. Played: ${say(was)}` }));
   said(say(m), pill('best'), x.better); act(...(x.ideal.length > 1 || x.idealMate > 1 ? [btn('Play it out', () => watch(i, true))] : []), backToMove(i));
@@ -265,7 +294,8 @@ function attempt(i) {
       const c = new Chess(m.after), s = c.isCheckmate() ? { over: 'mate', mate: R.me === 'w' ? 1 : -1, pv: [] } : c.isGameOver() ? { over: 'draw', cp: 0, pv: [] } : (await (await getEngine()).search(m.after, 15, 1, 1500))[0]; if (gone()) return;
       const uci = m.from + m.to + (m.promotion || ''), lost = uci === best.pv[0] ? 0 : mine(best) - mine(s), ok = lost < .03, k = ok ? 'best' : 'blunder', color = KINDS[k].color, r = C.sanLine(m.after, s.pv, 1)[0];
       draw(m.after, { marks: { [m.from]: color, [m.to]: color }, arrows: !ok && r ? [[r.from, r.to, DARK]] : [] }); view.level(best, s);
-      said(say(m), null, lost === 0 ? 'Best move!' : ok ? 'That works too' : lost < .1 ? 'Close, but not quite' : 'Not that one'); act(btn('Again', () => attempt(i)), backToMove(i));
+      let run = store.get('streak', 0); const id = R.g.key + i, counts = !shown.has(id); if (counts) { run = ok ? run + 1 : 0; store.set('streak', run); if (ok) shown.add(id); } const after = R.errors.find(j => j > i);
+      said(say(m), ok && counts && run > 1 ? el('span', { className: 'pill streak' }, icon('sparkle'), `${run} in a row`) : null, lost === 0 ? 'Best move!' : ok ? 'That works too' : lost < .1 ? 'Close, but not quite' : 'Not that one'); act(...(ok && after !== undefined ? [btn('Back', () => leave(i), '', 'Back to your move'), btn('Try the next one', () => { view.p = null; go(after + 1, true); attempt(after); }, 'go fill')] : [btn('Again', () => attempt(i)), backToMove(i)]));
     } catch (e) { if (!gone()) said('That did not work', null, e.message); }
   }
   draw(fen); said('Your turn', null, 'Tap a piece, then where it goes'); act(backToMove(i));
