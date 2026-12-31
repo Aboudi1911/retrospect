@@ -8,6 +8,7 @@ import * as H from './habits.js';
 import * as T from './today.js';
 import * as S from './style.js';
 import { unfinished } from './play.js';
+import { again } from './again.js';
 import { swap, tell, next as onward } from '../swap.js';
 import * as store from '../../store.js';
 import { el, svg, btn, board, path, gliding, stage, icon, sign, calm, man } from './draw.js';
@@ -26,6 +27,7 @@ export function practice(app) {
   const card = (e, more) => { const m = H.played(e.fen, e.uci), k = H.NAMES[e.worth]; return btn([board(m.after, { flip: e.g.me === 'b', letters: false, marks: { [m.from]: KINDS[k].arrow, [m.to]: KINDS[k].arrow }, label: 'After the move' }), el('span', { className: 'who' }, el('b', { textContent: say(m) }), el('small', { textContent: [app.foe(e.g), more || app.when(e.g.at).split(',')[0]].filter(Boolean).join('  ·  ') })), sign(k), icon('caret-right')], () => app.look(e.g, e.p), 'game slip'); };
   const none = text => el('p', { className: 'quiet none', textContent: text });
 
+  const { warm, replay, moments } = again(app), warmUp = arg => btn(['Warm up', icon('play')], () => app.open('warm', arg), 'start', 'Warm up: play it from the first move');
   const practise = (src, text = 'Practise these') => btn([text, icon('play')], () => { sitting = null; app.open('drill', src); }, 'start');
   const change = (kind, bars) => { const t = H.trend(recs(), kind); if (!t || !t.now && !t.before) return null; const most = Math.max(t.now, t.before), row = (text, n, cls) => el('div', {}, el('small', { textContent: `${text}: ${many(n, 'time')}` }), el('u', {}, el('i', { className: cls, style: `width:${n / most * 100}%` }))); return el('div', { className: 'trend' }, row(`The ${t.n} games before`, t.before, 'was'), row(`Latest ${t.n} games`, t.now, '')); };
 
@@ -68,11 +70,11 @@ export function practice(app) {
 
   const tally = s => [s.won && `${s.won} won`, s.drew && `${s.drew} drawn`, s.lost && `${s.lost} lost`].filter(Boolean).join('  ·  '), wdl = s => bar([[s.won, 'won'], [s.drew, 'rest'], [s.lost, 'lost']], tally(s)), mine = () => H.openings(app.everyGame(), g => C.openingName(C.readTags(g.pgn)));
   const openings = () => screen('openings', 'Openings', box => {
-    const all = mine(); box.replaceChildren(...[['w', 'With White'], ['b', 'With Black']].flatMap(([me, name]) => { const some = all.filter(o => o.me === me); return some.length ? [title(name), ...some.map(o => btn([el('span', { className: 'who' }, el('b', { textContent: o.name }), wdl(o), el('small', { textContent: tally(o) })), icon('caret-right')], () => app.open('opening', me + o.name), 'way open'))] : []; })); if (!all.length) box.replaceChildren(none('No openings to show yet.'));
+    const all = mine(); box.replaceChildren(...[['w', 'With White'], ['b', 'With Black']].flatMap(([me, name]) => { const some = all.filter(o => o.me === me); return some.length ? [title(name), warmUp(me), ...some.map(o => btn([el('span', { className: 'who' }, el('b', { textContent: o.name }), wdl(o), el('small', { textContent: tally(o) })), icon('caret-right')], () => app.open('opening', me + o.name), 'way open'))] : []; })); if (!all.length) box.replaceChildren(none('No openings to show yet.'));
   });
   const opening = arg => { down[arg.slice(1)] = 0; screen('family', arg.slice(1), box => {
     const o = mine().find(o => o.me + o.name === arg); if (!o) return box.replaceChildren(none('No games to show.')); const known = recs().filter(r => r.book && o.all.some(g => g.key === r.g.key)).map(r => r.book), avg = known.length ? Math.round(known.reduce((a, b) => a + b, 0) / known.length) : 0;
-    box.replaceChildren(el('div', { className: 'sum' }, el('p', { textContent: tally(o) }), wdl(o), avg ? el('small', { textContent: `Known moves until about move ${avg}` }) : null), ...o.all.map(app.gameCard));
+    box.replaceChildren(el('div', { className: 'sum' }, el('p', { textContent: tally(o) }), wdl(o), avg ? el('small', { textContent: `Known moves until about move ${avg}` }) : null), warmUp(arg), ...o.all.map(app.gameCard));
   }); };
 
   const rate = ([n, bad]) => n ? bad / n : 0, SPEED = { quick: 'Quick moves', usual: 'Usual speed', long: 'Long thinks' }, often = a => !a[0] ? 'None yet' : !a[1] ? 'None went wrong' : `1 in ${Math.max(1, Math.round(a[0] / a[1]))} went wrong`;
@@ -130,5 +132,5 @@ export function practice(app) {
     }
     next();
   }
-  return { style, practice: menu, slips, chances, openings, opening, time, drill, dare };
+  return { warm, replay, moments, style, practice: menu, slips, chances, openings, opening, time, drill, dare };
 }

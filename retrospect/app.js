@@ -43,7 +43,7 @@ function open(name, arg, replace) { history[replace ? 'replaceState' : 'pushStat
 // Goes to a screen behind this one: back if it is the one before, otherwise straight there.
 function back(name) { if (history.state?.depth) history.back(); else open(name, null, true); }
 addEventListener('popstate', e => { const { name, arg } = e.state || { name: 'home' }; if (sheet && sheet.over === e.state?.depth && name !== 'settings') return shut(); // the screen is still there, under Settings
-  if (/results|review/.test(name) && !R) return open('home', null, true); (SCREENS[name] || home)(arg); });
+  if (/results|review|replay/.test(name) && !R) return open('home', null, true); (SCREENS[name] || home)(arg); });
 const top = (text, to, cog = true) => el('div', { className: 'top' }, btn([icon('arrow-left'), text], () => back(to), 'plain'), cog ? gear() : null);
 const gear = () => btn(icon('gear-six', { class: 'icon big' }), () => open('settings'), 'plain cog', 'Settings');
 const logo = () => el('span', { className: 'logo' }, man('wn'));
@@ -108,7 +108,7 @@ function list() {
 
 // ---------- Practice, in practice.js ----------
 let via = false; // the review was opened at one move from there, so Back goes back there
-const lend = { card: async o => { const { card, send } = await import('./lib/practice/card.js'); await send(await card(o, store.get('user')), o.name); }, lastView: () => app.lastElementChild, show, open, back, top, look, foe, when, gameCard, fetchGames, backfill, rating: () => games?.every.find(g => g.rating)?.rating, answers, getEngine: () => getEngine(), everyGame: () => games?.every || [], turn: () => turn }; lend.playing = playing(lend); SCREENS.play = lend.playing.play; Object.assign(SCREENS, practice(lend));
+const lend = { card: async o => { const { card, send } = await import('./lib/practice/card.js'); await send(await card(o, store.get('user')), o.name); }, lastView: () => app.lastElementChild, show, open, back, top, look, foe, when, gameCard, fetchGames, backfill, rating: () => games?.every.find(g => g.rating)?.rating, answers, getEngine: () => getEngine(), everyGame: () => games?.every || [], turn: () => turn }; lend.playing = playing(lend); SCREENS.play = lend.playing.play; Object.assign(SCREENS, practice(lend)); lend.moments = SCREENS.moments; delete SCREENS.moments;
 
 // ---------- Paste a game ----------
 function paste() {
@@ -271,19 +271,20 @@ function go(p, still) {
   history.replaceState({ ...history.state, arg: p }, '');
   const undo = !still && from === p + 1 ? R.full[p] : null;
   const onFrom = p => btn([icon('play'), 'Play on'], () => open('play', { fen: R.game.fens[p], me: R.me, key: R.g.key }), '', 'Play on from here against the computer');
+  const again = () => lend.moments(R.g) ? btn([icon('arrow-clockwise'), 'Play it again'], () => open('replay', R.g), '', 'Play this game again for a better score') : null;
   if (!p) { view.big.set(board(R.game.fens[0], { flip: flip(), label: 'Starting position' }), undo && gliding(undo, {}, true)); view.level(R.positions[0][0], R.positions[0][0]); said('Start', null, C.openingName(R.game.tags)); return act(); }
   const i = p - 1, m = R.full[i], k = R.kinds[i], bad = isBad(k), own = m.color === R.me, ink = bad ? KINDS[k].arrow : LAST, marks = { [m.from]: ink, [m.to]: ink }, x = bad ? explain(R.game, R.positions, i, R.me) : null;
   view.big.set(board(m.after, { flip: flip(), marks, badge: [m.to, k], label: `${say(m)}. ${KINDS[k].name}` }), still ? null : undo ? gliding(undo, marks, true) : gliding(m, marks)); view.level(R.positions[i][0], R.positions[p][0]);
   const off = own && bad && i && isBad(R.kinds[i - 1]), why = off ? `Missed chance  ·  ${x.you}` : bad ? x.you : ''; // they had just slipped too
   said(say(m), pill(k), bad ? (off && why.length > 44 ? 'They slipped, and you let them off' : why) : [`Move ${m.before.split(' ')[5]}`, own ? 'You' : foe(R.g), spent(i)].filter(Boolean).join('  ·  '));
   const best = C.betterThan(R.game, R.positions, i);
-  act(...(!bad ? [((b) => { b.disabled = !best; return b; })(btn([icon('star'), 'Best move'], () => better(i), 'go fill')), p < n ? onFrom(p) : null] : [btn(x.missed ? 'Watch the mate' : 'Watch why', () => watch(i, x.missed)), x.best ? btn([icon('star'), 'Best move'], () => better(i), own ? '' : 'go fill') : null, x.best && own ? btn('Try it', () => attempt(i), 'go fill') : null].filter(Boolean)));
+  act(...(!bad ? [((b) => { b.disabled = !best; return b; })(btn([icon('star'), 'Best move'], () => better(i), 'go fill')), p < n ? onFrom(p) : again()] : [btn(x.missed ? 'Watch the mate' : 'Watch why', () => watch(i, x.missed)), x.best ? btn([icon('star'), 'Best move'], () => better(i), own ? '' : 'go fill') : null, x.best && own ? btn('Try it', () => attempt(i), 'go fill') : null].filter(Boolean)));
 }
 // The button says which mistake is next, and ends when there are no more.
 function ahead(p) { const k = R.errors.findIndex(i => i + 1 > p), n = R.errors.length; view.skip.disabled = !n; swap(view.skip, ...(n && k < 0 ? [el('span', { textContent: 'Finish' })] : [el('span', { textContent: 'Next mistake' }), el('small', { textContent: n ? `${k + 1} of ${n}` : 'none' })])); }
 function finish() {
   const n = R.errors.length, p = view.p; if (view.mode !== 'move') { view.p = null; go(p, true); } view.mode = 'done'; view.step = d => go(p + d); view.skip.disabled = true;
-  said(n === 1 ? 'That was your mistake' : 'That was your last mistake', el('span', { className: 'pill' }, icon('check-fat')), n === 1 ? 'Only one in this game' : `${n} in this game`); act(btn('Results', () => via ? open('results') : back('results')), btn('Practise these', () => open('drill', 'game:' + R.g.key), 'go fill'));
+  said(n === 1 ? 'That was your mistake' : 'That was your last mistake', el('span', { className: 'pill' }, icon('check-fat')), n === 1 ? 'Only one in this game' : `${n} in this game`); act(lend.moments(R.g) ? btn('Play it again', () => open('replay', R.g)) : btn('Results', () => via ? open('results') : back('results')), btn('Practise these', () => open('drill', 'game:' + R.g.key), 'go fill'));
 }
 // Swipe the board to step through the moves: left for the next one, right for the one before.
 function swipes(big) {
