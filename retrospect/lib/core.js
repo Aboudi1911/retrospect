@@ -228,3 +228,11 @@ export function keepGrounded(text, game, positions, i, extra = []) {
 }
 // The best move in the place of move i, or null when that is what was played.
 export function betterThan(game, positions, i) { const m = game.moves[i], best = positions[i][0]?.pv?.[0]; return best && best !== m.uci ? sanLine(game.fens[i], [best], 1)[0] || null : null; }
+
+// The move that decided the game: the loser's costliest one, or in a draw the costliest of either side. `errors` are the moves that count as mistakes.
+// Nothing when the loser was not behind at the end (they ran out of time, say), because then no move explains the result.
+export function turningPoint(game, positions, grades, errors) {
+  const result = game.tags.Result, loser = result === '1-0' ? 'b' : result === '0-1' ? 'w' : null; if (!loser && result !== '1/2-1/2') return null;
+  const end = whiteChance(positions.at(-1)[0]); if (loser && (loser === 'w' ? end : 1 - end) >= .5) return null;
+  return errors.filter(i => !loser || game.moves[i].color === loser).reduce((top, i) => top === null || grades[i].loss > grades[top].loss ? i : top, null);
+}

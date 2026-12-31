@@ -184,6 +184,11 @@ function ready(g, game, positions) {
 }
 
 // ---------- Results ----------
+// Which move decided the game. A tap opens it.
+function turned() {
+  const i = C.turningPoint(R.game, R.positions, R.grades, R.kinds.map((_, i) => i).filter(i => isBad(R.kinds[i]))); if (i === null) return null;
+  return btn([sign(R.kinds[i]), el('span', {}, el('small', { textContent: `Where it turned  ·  ${R.game.moves[i].color === R.me ? 'You' : 'Them'}` }), el('b', { textContent: say(R.full[i]) })), icon('caret-right')], () => open('review', i + 1), 'turned');
+}
 const MAIN = ['brilliant', 'great', 'best', 'good', 'inaccuracy', 'mistake', 'blunder'];
 function results() {
   const fresh = !app.lastElementChild?.matches('.review'); // the scores count up once, not each time you come back to them
@@ -192,7 +197,7 @@ function results() {
   const line = k => { const a = count(k, R.me), b = count(k, them), bar = v => el('u', { style: `width:${v / most * 100}%;background:${KINDS[k].color}` }), n = el('div', { className: 'kind', role: 'img', 'aria-label': `${KINDS[k].name}: you ${a}, opponent ${b}` }, el('b', { textContent: a }), el('span', { className: 'l' }, bar(a)), sign(k), el('small', { textContent: KINDS[k].name }), el('span', {}, bar(b)), el('b', { textContent: b })); if (!MAIN.includes(k)) n.classList.add('extra'); return n; };
   const rows = Object.keys(KINDS).map((k, i) => { const n = line(k); n.style.setProperty('--i', i); return n; }), more = btn(icon('caret-down'), () => { const on = kinds.classList.toggle('open'); more.setAttribute('aria-expanded', on); }, 'more', 'Show all labels'), kinds = el('div', { className: 'kinds' }, rows, more); more.setAttribute('aria-expanded', 'false');
   show('results', 'paper', el('div', { className: 'band' }, el('div', { className: 'top' }, btn([icon('arrow-left'), 'Back'], () => back('games'), 'plain'), el('h1', { className: 'serif', textContent: word === 'Draw' ? 'A draw' : `You ${word.toLowerCase()}` }), gear()),
-    el('div', { className: 'rings' }, ring(R.precision[R.me], 'You', 'var(--on-field)', speed(R.me)), calm.matches ? null : el('div', { className: 'mid' }), ring(R.precision[them], foe(R.g), 'var(--foe)', speed(them)))), kinds, el('div', { className: 'fold' }, graph(null, p => open('review', p))),
+    el('div', { className: 'rings' }, ring(R.precision[R.me], 'You', 'var(--on-field)', speed(R.me)), calm.matches ? null : el('div', { className: 'mid' }), ring(R.precision[them], foe(R.g), 'var(--foe)', speed(them)))), turned(), kinds, el('div', { className: 'fold' }, graph(null, p => open('review', p))),
     el('div', { className: R.errors.length ? 'pair' : 'stack' }, btn('From the start', () => open('review', 1), 'go'), R.errors.length ? btn('My mistakes', () => open('review', R.errors[0] + 1)) : null)); if (fresh && !calm.matches) { const v = app.lastElementChild; v.classList.add('fresh'); countUp(v); }
 }
 function countUp(v) { const all = [...v.querySelectorAll('.rings text')].filter(t => +t.textContent).map(t => [t, +t.textContent]), t0 = performance.now(), step = now => { const t = Math.max(0, Math.min(1, (now - t0 - 350) / 1050)); all.forEach(([n, to]) => { n.textContent = Math.round(to * (1 - (1 - t) ** 4)); }); if (t < 1) requestAnimationFrame(step); }; step(t0); }
