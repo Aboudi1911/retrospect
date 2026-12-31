@@ -37,18 +37,46 @@ export function gliding(m, marks, back) {
   const rows = m.before.split(' '), taken = new Set(path(m).map(s => s[0])), grid = c.board().map((row, y) => { let out = '', gap = 0; row.forEach((p, x) => { if (p && !taken.has('abcdefgh'[x] + (8 - y))) { out += (gap || '') + (p.color === 'w' ? p.type.toUpperCase() : p.type); gap = 0; } else gap++; }); return out + (gap || ''); });
   return { fen: [grid.join('/'), ...rows.slice(1)].join(' '), men, marks };
 }
-const SLIDE = 420;
-// The big board. `set` shows a picture, sliding a piece into place first when it is given one.
+// The same position without the piece on `q`, for while it is in your hand.
+const lifted = (fen, q) => { const c = new Chess(fen), rows = fen.split(' '); rows[0] = c.board().map((row, y) => row.map((p, x) => p && 'abcdefgh'[x] + (8 - y) !== q ? (p.color === 'w' ? p.type.toUpperCase() : p.type) : '1').join('').replace(/1+/g, r => r.length)).join('/'); return rows.join(' '); };
+const SLIDE = 420, EASE = 'cubic-bezier(.45,.05,.3,1)', SNAP = 'cubic-bezier(.2,.8,.3,1)';
+// The big board. `set` shows a picture, sliding a piece into place first when it is given one, and answers when it is there.
 export function stage(flip) {
   const box = el('div', { className: 'stage' }); let halt = () => {};
+  const cell = q => { const x = q.charCodeAt(0) - 97, y = 8 - q[1]; return flip ? [7 - x, 7 - y] : [x, y]; }, place = ([x, y]) => `translate(${x * 100}%,${y * 100}%)`;
   box.set = (pic, glide) => {
-    halt(); halt = () => {}; if (!glide || calm.matches) return box.replaceChildren(pic);
-    const over = el('div', { className: 'over' }, glide.men.map(([from, to, id]) => {
-      const at = q => { const x = q.charCodeAt(0) - 97, y = 8 - q[1]; return (flip ? [7 - x, 7 - y] : [x, y]).map(v => v * 100 + '%').join(','); }, n = man(id);
-      n.animate([{ transform: `translate(${at(from)})` }, { transform: `translate(${at(to)})` }], { duration: SLIDE, easing: 'cubic-bezier(.45,.05,.3,1)', fill: 'both' }); return n;
-    }));
+    halt(); halt = () => {}; if (!glide || calm.matches) { box.replaceChildren(pic); return Promise.resolve(); }
+    const ms = glide.ms || SLIDE, over = el('div', { className: 'over' }, glide.men.map(([from, to, id], i) => { const n = man(id); n.animate([{ transform: place(!i && glide.start || cell(from)) }, { transform: place(cell(to)) }], { duration: ms, easing: glide.ms ? SNAP : EASE, fill: 'both' }); return n; }));
     box.replaceChildren(board(glide.fen, { flip, marks: glide.marks, label: pic.getAttribute('aria-label') }), over);
-    const timer = setTimeout(() => box.replaceChildren(pic), SLIDE + 20); halt = () => clearTimeout(timer);
+    return new Promise(done => { const timer = setTimeout(() => { box.replaceChildren(pic); done(); }, ms + 20); halt = () => { clearTimeout(timer); done(); }; });
+  };
+  // Swaps the picture softly, for when only its colours change.
+  box.fade = pic => { const old = box.firstChild; box.set(pic); if (!old || calm.matches) return; box.prepend(old); pic.classList.add('fresh'); const timer = setTimeout(() => old.remove(), 240); halt = () => { clearTimeout(timer); old.remove(); }; };
+  // Lets `me` make one move, by tapping or by dragging. `done` gets the move, and what `set` needs to finish it from where the piece is.
+  box.play = (fen, me, done) => {
+    const c = new Chess(fen), all = c.moves({ verbose: true }), plain = board(fen, { flip }), layer = el('div', { className: 'over hand' }); let base = plain, from = null, piece = null, held = null, over = null, back = null;
+    const at = e => { const r = layer.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 8, (e.clientY - r.top) / r.height * 8]; }, name = ([x, y]) => { x = Math.floor(x); y = Math.floor(y); if (x < 0 || y < 0 || x > 7 || y > 7) return null; if (flip) { x = 7 - x; y = 7 - y; } return 'abcdefgh'[x] + (8 - y); };
+    const show = pic => { base.replaceWith(pic); base = pic; }, on = (q, cls) => { const [x, y] = cell(q); return el('i', { className: cls, style: `left:${x * 12.5}%;top:${y * 12.5}%` }); };
+    const put = () => { back?.cancel(); back = null; layer.replaceChildren(); show(plain); from = piece = over = null; };
+    const pick = q => {
+      back?.cancel(); back = null; from = q; const p = c.get(q); show(board(lifted(fen, q), { flip, marks: { [q]: 'var(--better-move)' } })); piece = el('div', { className: 'man' }, man(p.color + p.type)); piece.style.transform = place(cell(q)); over = on(q, 'aim'); over.hidden = true;
+      layer.replaceChildren(over, ...[...new Map(all.filter(m => m.from === q).map(m => [m.to, m])).values()].map(m => on(m.to, c.get(m.to) ? 'take' : 'dot')), piece);
+    };
+    const go = (to, start) => { layer.onpointerdown = layer.onpointermove = layer.onpointerup = layer.onpointercancel = null; const m = c.move({ from, to, promotion: 'q' }), marks = { [m.from]: 'var(--last)', [m.to]: 'var(--last)' }; done(m, { ...gliding(m, marks), start, ms: start ? 120 : 260 }); };
+    const legal = q => q && all.some(m => m.from === from && m.to === q);
+    layer.onpointerdown = e => {
+      if (held || e.button) return; const p = at(e), q = name(p); if (from && legal(q)) return go(q); if (!q || c.get(q)?.color !== me) return put();
+      held = { id: e.pointerId, p, again: from === q, moved: false }; if (from !== q) pick(q); try { layer.setPointerCapture(e.pointerId); } catch {}
+    };
+    layer.onpointermove = e => {
+      if (e.pointerId !== held?.id) return; const p = at(e); if (!held.moved && Math.hypot(p[0] - held.p[0], p[1] - held.p[1]) < .25) return;
+      if (!held.moved) { held.moved = true; held.lift = e.pointerType === 'touch' ? .9 : .5; piece.classList.add('up'); } held.at = [p[0] - .5, p[1] - held.lift]; piece.style.transform = place(held.at); const q = name(p); over.hidden = !legal(q); if (!over.hidden) { const [x, y] = cell(q); over.style.left = x * 12.5 + '%'; over.style.top = y * 12.5 + '%'; }
+    };
+    const end = e => {
+      if (e.pointerId !== held?.id) return; const h = held, q = name(at(e)); held = null; if (!h.moved) { if (h.again) put(); return; }
+      if (e.type === 'pointerup' && legal(q)) return go(q, h.at); over.hidden = true; piece.classList.remove('up'); piece.style.transform = place(cell(from)); if (!calm.matches) back = piece.animate([{ transform: place(h.at) }, { transform: place(cell(from)) }], { duration: 220, easing: SNAP });
+    };
+    layer.onpointerup = layer.onpointercancel = end; box.set(plain); box.append(layer);
   };
   return box;
 }
