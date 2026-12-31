@@ -1,6 +1,6 @@
 // How you play: what all the games you reviewed say together. Every number is only ever compared with your own.
-import { isBad } from './lib/kinds.js';
-import { whiteChance } from './lib/core.js';
+import { isBad } from '../kinds.js';
+import { whiteChance } from '../core.js';
 const PHASE = ['open', 'mid', 'end'], AHEAD = .8, BEHIND = .2; export const ENOUGH = 3;
 export const PHASES = { open: 'Opening', mid: 'Middle game', end: 'Endgame' };
 const right = lost => Math.max(0, Math.min(100, 103.1668 * Math.exp(-.04354 * lost) - 2.1669)); // Lichess's published curve for one move

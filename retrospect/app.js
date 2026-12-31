@@ -10,14 +10,15 @@ import { repaint } from './lib/paint.js';
 import { THEMES } from './lib/themes.js';
 import { clockText } from './lib/times.js';
 import * as store from './store.js';
-import { el, svg, btn, man, board, path, gliding, stage, ring, icon, sign, calm } from './draw.js';
+import { el, svg, btn, man, board, path, gliding, stage, ring, icon, sign, calm } from './lib/practice/draw.js';
 import { opening } from './opening.js';
 import { change, unfold } from './morph.js';
 import * as flow from './flow.js';
-import { learn, knows, records, goal, GOALS, RUN } from './habits.js';
-import { left } from './today.js';
-import { practice } from './practice.js';
-import { playing } from './play.js';
+import { learn, knows, records, goal, GOALS, RUN } from './lib/practice/habits.js';
+import { left } from './lib/practice/today.js';
+import { practice } from './lib/practice/practice.js';
+import { playing } from './lib/practice/play.js';
+import { outcome, foe, thumb, pace, when, gameCard as cardFor } from './lib/practice/cards.js';
 import { roll } from './lib/reel.js';
 import { swap, tell, open as unfurl, shake } from './lib/swap.js';
 
@@ -78,13 +79,6 @@ let filling = false, filled = null;
 function backfill(all, then) { if (then) filled = then; if (filling) return; filling = true; let some = false; const rest = all.filter(g => store.get('done:' + g.key) && !knows(g.key)), one = () => { const g = rest.shift(); if (!g) { filling = false; if (some) filled?.(); filled = null; return; } try { const game = C.loadGame(g.pgn), had = store.get('look:' + C.gameId(game)); if (had) { learn(judged(g, game, had.positions)); some = true; } } catch {} setTimeout(one, 60); }; setTimeout(one, then ? 50 : 1500); }
 
 // ---------- Your games ----------
-const outcome = g => g.result === '1/2-1/2' ? ['Draw', ''] : (g.result === '1-0') === (g.me === 'w') ? ['Won', 'won'] : ['Lost', 'lost'];
-const foe = g => (g.me === 'w' ? g.black : g.white) || 'Opponent', thumb = g => board(g.fen, { flip: g.me === 'b', letters: false, label: 'Final position' });
-const pace = g => { const m = /^(\d+)(?:\+(\d+))?$/.exec(g.control || ''); if (/\//.test(g.control || '')) return 'Daily'; if (!m) return ''; const t = m[1] >= 60 ? `${+(m[1] / 60).toFixed(1)}` : `${m[1]}s`; return m[2] ? `${t} | ${m[2]}` : m[1] >= 60 ? `${t} min` : t; };
-function when(at) {
-  const d = new Date(at), day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()), ago = Math.round((day(new Date()) - day(d)) / 864e5);
-  return ago <= 0 ? `Today, ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ago === 1 ? 'Yesterday' : ago < 7 ? d.toLocaleDateString([], { weekday: 'long' }) : d.toLocaleDateString([], { day: 'numeric', month: 'short', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) });
-}
 let fetching = null;
 // The public list, and the games pasted on this phone. Kept for a minute, as Chess.com does.
 function fetchGames() {
@@ -97,7 +91,7 @@ function fetchGames() {
   })().finally(() => { fetching = null; });
   fetching = { user, done }; return done;
 }
-const gameCard = g => { const [word, cls] = outcome(g), had = store.get('done:' + g.key); const b = btn([thumb(g), el('span', { className: 'who' }, el('em', { className: cls, textContent: word }), el('b', { textContent: foe(g) }), el('small', { textContent: [pace(g), when(g.at)].filter(Boolean).join('  ·  ') })), had ? el('span', { className: 'done', title: 'Your accuracy' }, `${had.score}%`) : null, icon('caret-right')], () => look(g), `game ${cls || 'drew'}`); b.dataset.key = g.key; return b; };
+const gameCard = g => cardFor(g, look);
 let scrolled = 0; // how far down your games you were
 function list() {
   const user = store.get('user'); if (!user) return open('home', null, true);
@@ -114,7 +108,7 @@ function list() {
 
 // ---------- Practice, in practice.js ----------
 let via = false; // the review was opened at one move from there, so Back goes back there
-const lend = { card: async o => { const { card, send } = await import('./card.js'); await send(await card(o, store.get('user')), o.name); }, lastView: () => app.lastElementChild, show, open, back, top, look, foe, when, gameCard, fetchGames, backfill, rating: () => games?.every.find(g => g.rating)?.rating, answers, getEngine: () => getEngine(), everyGame: () => games?.every || [], turn: () => turn }; lend.playing = playing(lend); SCREENS.play = lend.playing.play; Object.assign(SCREENS, practice(lend));
+const lend = { card: async o => { const { card, send } = await import('./lib/practice/card.js'); await send(await card(o, store.get('user')), o.name); }, lastView: () => app.lastElementChild, show, open, back, top, look, foe, when, gameCard, fetchGames, backfill, rating: () => games?.every.find(g => g.rating)?.rating, answers, getEngine: () => getEngine(), everyGame: () => games?.every || [], turn: () => turn }; lend.playing = playing(lend); SCREENS.play = lend.playing.play; Object.assign(SCREENS, practice(lend));
 
 // ---------- Paste a game ----------
 function paste() {

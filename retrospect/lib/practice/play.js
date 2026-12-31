@@ -1,10 +1,10 @@
 // Play on from any position of a finished game, against the computer at about your own level.
-import * as C from './lib/core.js';
-import { Chess } from './lib/chess.js';
-import { KINDS } from './lib/kinds.js';
-import { say } from './lib/words.js';
-import { swap, tell, next as onward } from './lib/swap.js';
-import * as store from './store.js';
+import * as C from '../core.js';
+import { Chess } from '../chess.js';
+import { KINDS } from '../kinds.js';
+import { say } from '../words.js';
+import { swap, tell, next as onward } from '../swap.js';
+import * as store from '../../store.js';
 import { el, btn, board, gliding, stage, icon, calm } from './draw.js';
 import { missedWins } from './style.js';
 import * as H from './habits.js';
@@ -36,7 +36,7 @@ export function playing(app) {
       if (!c.isGameOver() && line.length < 400) return false; const mate = c.isCheckmate(), won = mate && c.turn() !== me, n = Math.ceil((line.length - 1) / 2), pill = k => el('span', { className: 'pill' }, icon(k)); if (won && win) store.set('won:' + key, { at: Date.now() });
       said(won ? 'Checkmate. You won!' : mate ? 'Checkmate. They won' : 'A draw', won ? `In ${n} ${n === 1 ? 'move' : 'moves'}${win ? ', and this time you finished it' : ''}` : c.isStalemate() ? 'Stalemate: no legal move left' : mate ? 'Have another go' : 'Neither side can win', won ? pill('check-fat') : null);
       const king = c.board().flat().find(p => p?.type === 'k' && p.color === c.turn()), k = won ? 'best' : 'blunder'; if (mate) big.fade(board(c.fen(), { flip, marks: { [king.square]: KINDS[k].color }, badge: [king.square, k] }));
-      const more = win && won ? unfinished(store.get('user'))[0] : null; act(btn('Play it again', () => { line.length = 1; feel = ''; big.fade(board(arg.fen, { flip })); begin(); }, won ? '' : 'go fill'), won ? more ? btn('Next one', () => app.open('play', one(more), true), 'go fill') : btn('Done', () => history.back(), 'go fill') : null); return true;
+      const more = win && won ? unfinished(store.get('user'))[0] : null; act(btn('Play it again', () => { line.length = 1; feel = ''; big.fade(board(arg.fen, { flip })); begin(); }, won ? '' : 'go fill'), won ? more ? btn('Next one', () => app.open('play', one(more), true), 'go fill') : btn('Done', () => app.back(win ? 'practice' : 'games'), 'go fill') : null); return true;
     }
     const begin = () => { done(); const c = new Chess(line[0]); if (c.turn() === me) return yours(); big.set(board(line[0], { flip })); said('Their move', 'They are thinking…'); act(); theirs(); };
     begin();

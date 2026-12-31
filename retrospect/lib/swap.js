@@ -1,7 +1,7 @@
 // Nothing on a screen changes with a jump: new words and buttons come up softly, ones that stay put stay still, and ones that move glide there.
 // Timings after "Text states swap", "Page side-by-side" and "Error state shake" on https://transitions.dev; the code is our own.
 const still = matchMedia('(prefers-reduced-motion:reduce)'), EASE = 'cubic-bezier(.22,1,.36,1)', last = new WeakMap();
-const calm = n => still.matches || !n.isConnected || !!n.closest('.leave,.flowing') || document.hidden;
+const calm = n => still.matches || !n.isConnected || !!n.closest('.leave,.flowing') || document.documentElement.classList.contains('flow') || document.hidden;
 const looks = n => n.nodeType !== 1 ? `#${n.textContent}` : [n.tagName, n.className.baseVal ?? n.className, n.textContent, n.querySelectorAll('canvas,svg').length].join('|');
 const up = (n, far = 5, wait = 0, ms = 240) => n.animate([{ opacity: 0, transform: `translateY(${far}px)`, filter: far < 9 ? 'blur(2px)' : 'none' }, { opacity: 1, transform: 'none', filter: 'none' }], { duration: ms, delay: wait, easing: EASE, fill: 'backwards' });
 // Puts `kids` in the box in place of what was there. Stepping fast through moves skips the show.

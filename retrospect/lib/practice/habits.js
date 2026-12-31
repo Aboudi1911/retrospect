@@ -1,9 +1,9 @@
 // What the games you have reviewed on this phone say about you. Each one leaves a short record; nothing is sent anywhere.
-import { explain } from './lib/captions.js';
-import { Chess } from './lib/chess.js';
-import { isBad } from './lib/kinds.js';
+import { explain } from '../captions.js';
+import { Chess } from '../chess.js';
+import { isBad } from '../kinds.js';
 import { play } from './style.js';
-import * as store from './store.js';
+import * as store from '../../store.js';
 const V = 4, WORTH = { blunder: 3, mistake: 2, inaccuracy: 1 }; export const NAMES = { 3: 'blunder', 2: 'mistake', 1: 'inaccuracy' };
 const GOOD = new Set(['brilliant', 'great', 'best', 'excellent', 'only']); // the answers that really punish a slip
 const WORDS = { // how each slip reads

@@ -1,8 +1,8 @@
 // Boards, pieces, rings and arrows, drawn the way the extension draws them.
-import { crisp } from './lib/paint.js';
-import { label as sign } from './lib/kinds.js';
-import { icon } from './lib/icons.js';
-import { Chess } from './lib/chess.js';
+import { crisp } from '../paint.js';
+import { label as sign } from '../kinds.js';
+import { icon } from '../icons.js';
+import { Chess } from '../chess.js';
 const NS = 'http://www.w3.org/2000/svg';
 export const calm = matchMedia('(prefers-reduced-motion: reduce)');
 export const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) if (v != null) k in n && k !== 'style' ? n[k] = v : n.setAttribute(k, v); n.append(...kids.flat().filter(k => k != null)); return n; };

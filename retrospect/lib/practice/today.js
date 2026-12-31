@@ -1,12 +1,12 @@
 // What you practise: Today's five and every other set. Your own mistakes come first, and puzzles fill the gaps.
 // The puzzles are a small pack of Lichess's (CC0), picked for the slips in habits.js. Nothing here needs the engine.
-import { Chess } from './lib/chess.js';
+import { Chess } from '../chess.js';
 import * as H from './habits.js';
-import * as store from './store.js';
+import * as store from '../../store.js';
 export const FIVE = 5;
 const day = (t = Date.now()) => new Date(t).toLocaleDateString('sv'), SEEN = 700;
 let pack = null;
-const puzzles = () => pack ??= fetch('puzzles.json').then(r => { if (!r.ok) throw 0; return r.json(); }).catch(() => { pack = null; return []; });
+const puzzles = () => pack ??= fetch(new URL('puzzles.json', import.meta.url)).then(r => { if (!r.ok) throw 0; return r.json(); }).catch(() => { pack = null; return []; });
 // Which puzzles train which slip.
 const TRAINS = { taken: ['threat', 'free'], trade: ['trade'], threat: ['threat'], fork: ['fork'], mated: ['mate', 'threat'], mate: ['mate'], free: ['free'], lead: ['lead'] };
 
@@ -23,7 +23,7 @@ function solve(raw) {
 }
 // ---------- A position as a link: the board and its good answers, and nothing about you ----------
 const pack64 = s => btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), open64 = s => atob(s.replace(/-/g, '+').replace(/_/g, '/'));
-export const link = (e, good) => `${location.origin}${location.pathname}#try=${pack64(e.puzzle ? 'z' + JSON.stringify(e.raw) : JSON.stringify([e.fen, good?.length ? good : [e.best]]))}`;
+export const link = (e, good) => `${/^http/.test(location.protocol) ? location.origin + location.pathname : 'https://aboudirazzo.uk/retrospect/'}#try=${pack64(e.puzzle ? 'z' + JSON.stringify(e.raw) : JSON.stringify([e.fen, good?.length ? good : [e.best]]))}`;
 export function dare(text) {
   try { const s = open64(text); if (s[0] === 'z') { const e = solve(JSON.parse(s.slice(1))), c = new Chess(e.fen); e.line.forEach(u => c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] })); return { ...e, dare: true }; }
     const [fen, good] = JSON.parse(s), c = new Chess(fen); good.forEach(u => { new Chess(fen).move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); }); return { dare: true, fen, best: good[0], line: [good[0]], good, me: c.turn() }; } catch { return null; }
