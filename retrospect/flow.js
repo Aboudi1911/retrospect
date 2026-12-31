@@ -29,7 +29,7 @@ const thumbOf = v => [...v.querySelectorAll('[data-key]')].find(n => n.dataset.k
 const flat = b => ({ x: 4, y: 4, z: 0, turn: game.black ? 180 : 0, pitch: 90, flat: 1, far: 1 / 60, size: b.width / 8, sx: b.left - X0 + b.width / 2, sy: b.top - Y0 + b.height / 2 });
 // The camera for a screen, or null when the board has no place there.
 function spot(v) {
-  if (!game) return null; const stage = v.querySelector('.stage'), mid = v.querySelector('.mid'), art = v.matches('.working') && v.querySelector('.art');
+  if (!game || v.matches('.drill')) return null; const stage = v.querySelector('.stage'), mid = v.querySelector('.mid'), art = v.matches('.working') && v.querySelector('.art');
   if (stage) return { c: flat(box(stage)), men: game.all[now3d.ply], hide: stage };
   if (mid || art) { const b = box(mid || art), s = b.width / 1200, P = 41 * RAD, up = 8 * Math.sin(45 * RAD), dist = FINAL.dist + up * Math.cos(P), zoom = 1937.4 * s, c = { x: 4, y: 4, z: 0, turn: game.black ? 225 : 45, pitch: 41, flat: 0, far: 1 / dist, size: zoom / dist, sx: b.left - X0 + 600.5 * s, sy: b.top - Y0 + 708 * s - up * Math.sin(P) * zoom / dist };
     return mid ? { c: { ...c, pitch: 44, size: b.width / 12.1, sx: b.left - X0 + b.width / 2, sy: b.top - Y0 + b.height * .5 }, men: game.all[game.n], mid } : { c, men: game.all[0], art }; }

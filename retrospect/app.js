@@ -14,7 +14,8 @@ import { el, svg, btn, man, board, path, gliding, stage, ring, icon, sign, calm 
 import { opening } from './opening.js';
 import { change, unfold } from './morph.js';
 import * as flow from './flow.js';
-import { learn, knows, habits } from './habits.js';
+import { learn, knows } from './habits.js';
+import { practice } from './practice.js';
 
 const app = document.getElementById('app'), BEST = 'var(--better-move)', LAST = 'var(--last)', DARK = 'var(--reply)';
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }, WORD = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen' };
@@ -24,7 +25,7 @@ let games = null; // your list, once it has been fetched
 let turn = 0; // goes up whenever the screen changes, so slower work for an older one can tell it is out of date
 
 // ---------- Moving between screens. The phone's own Back works too. ----------
-const SCREENS = { home, slips, games: list, paste, results, review, settings };
+const SCREENS = { home, games: list, paste, results, review, settings };
 function show(name, cls, ...kids) {
   turn++; clearInterval(player); shut(); const old = app.lastElementChild, now = el('div', { className: `view ${name} ${cls}` }, ...kids), pair = old && (now.matches('.games') ? old.matches('.home') : now.matches('.home') && old.matches('.games'));
   let moved = false; if (pair) { flow.leave(); moved = change(app, old, now); } else { change.stop(); flow.pass(app, old, now); } tint(now); return moved;
@@ -56,9 +57,9 @@ function home(trouble) {
     } }, el('label', { htmlFor: 'user', textContent: 'Your Chess.com username' }), input, send, btn([clip(), 'Paste a game'], () => open('paste'), 'shade'), said);
     return show('home', 'dark', art(), brand, form);
   }
-  const slot = el('div', {}, el('div', { className: 'latest ghost' })), now = turn + 1, slip = habits(user)[0];
+  const slot = el('div', {}, el('div', { className: 'latest ghost' })), now = turn + 1;
   show('home', 'dark', art(), el('div', { className: 'brand' }, ...brand.childNodes), el('div', { className: 'me' }, el('b', { textContent: user }), btn('Change', () => home({ change: true }), 'plain')), slot,
-    el('div', { className: 'pair' }, btn('All my games', () => open('games'), 'shade'), btn([clip(), 'Paste'], () => open('paste'), 'shade', 'Paste a game')), slip ? btn([el('span', { className: 'who' }, el('em', { textContent: `Most common slip  ·  ${slip.times} times in ${slip.games} games` }), el('b', { textContent: slip.text })), icon('caret-right')], () => open('slips'), 'shade habit') : null);
+    el('div', { className: 'three' }, btn('Games', () => open('games'), 'shade', 'All my games'), btn('Practice', () => open('practice'), 'shade'), btn('Paste', () => open('paste'), 'shade', 'Paste a game')));
   fetchGames().then(all => {
     backfill(all); if (turn !== now) return; const g = all[0]; if (!g) return slot.replaceChildren(el('p', { className: 'quiet', style: 'height:108px;display:grid;place-items:center', textContent: 'No finished games yet.' }));
     const [word] = outcome(g), b = btn([thumb(g), el('span', { className: 'who' }, el('em', { className: outcome(g)[1], textContent: `Latest game: ${word.toLowerCase()}` }), el('b', { textContent: foe(g) }), el('small', { textContent: [pace(g), when(g.at)].filter(Boolean).join('  ·  ') })), el('span', { className: 'act', textContent: 'Review' })], () => look(g), `latest ${outcome(g)[1] || 'drew'}`); b.dataset.key = g.key; slot.replaceChildren(b);
@@ -66,8 +67,8 @@ function home(trouble) {
 }
 
 // Games reviewed before this was kept are read once more, quietly, one at a time.
-let filling = false;
-function backfill(all) { if (filling) return; filling = true; const rest = all.filter(g => store.get('done:' + g.key) && !knows(g.key)), one = () => { const g = rest.shift(); if (!g) { filling = false; return; } try { const game = C.loadGame(g.pgn), had = store.get('look:' + C.gameId(game)); if (had) learn(judged(g, game, had.positions)); } catch {} setTimeout(one, 60); }; setTimeout(one, 1500); }
+let filling = false, filled = null;
+function backfill(all, then) { if (then) filled = then; if (filling) return; filling = true; let some = false; const rest = all.filter(g => store.get('done:' + g.key) && !knows(g.key)), one = () => { const g = rest.shift(); if (!g) { filling = false; if (some) filled?.(); filled = null; return; } try { const game = C.loadGame(g.pgn), had = store.get('look:' + C.gameId(game)); if (had) { learn(judged(g, game, had.positions)); some = true; } } catch {} setTimeout(one, 60); }; setTimeout(one, then ? 50 : 1500); }
 
 // ---------- Your games ----------
 const outcome = g => g.result === '1/2-1/2' ? ['Draw', ''] : (g.result === '1-0') === (g.me === 'w') ? ['Won', 'won'] : ['Lost', 'lost'];
@@ -87,10 +88,11 @@ function fetchGames() {
     if ((await G.runningGames(user)).length) throw paused();
     const listed = (await G.finishedGames(user)).filter(g => g.rules === 'chess').map(g => ({ key: g.url, pgn: g.pgn, me: same(g.white.username, user) ? 'w' : 'b', white: g.white.username, black: g.black.username, result: g.white.result === 'win' ? '1-0' : g.black.result === 'win' ? '0-1' : '1/2-1/2', fen: g.fen, at: g.end_time * 1000, control: g.time_control }));
     const id = g => [g.white, g.black, g.fen.split(' ')[0]].join().toLowerCase(), known = new Set(listed.map(id));
-    const all = [...listed.slice(0, 30), ...store.all('game:').map(([, g]) => g).filter(g => !known.has(id(g)))].sort((a, b) => b.at - a.at); games = { user, all, got: Date.now() }; return all;
+    const all = [...listed.slice(0, 30), ...store.all('game:').map(([, g]) => g).filter(g => !known.has(id(g)))].sort((a, b) => b.at - a.at); games = { user, all, every: [...listed, ...all.filter(g => !listed.includes(g))], got: Date.now() }; return all;
   })().finally(() => { fetching = null; });
   fetching = { user, done }; return done;
 }
+const gameCard = g => { const [word, cls] = outcome(g), had = store.get('done:' + g.key); const b = btn([thumb(g), el('span', { className: 'who' }, el('em', { className: cls, textContent: word }), el('b', { textContent: foe(g) }), el('small', { textContent: [pace(g), when(g.at)].filter(Boolean).join('  ·  ') })), had ? el('span', { className: 'done', title: 'Your accuracy' }, icon('check-fat'), String(had.score)) : null, icon('caret-right')], () => look(g), `game ${cls || 'drew'}`); b.dataset.key = g.key; return b; };
 let scrolled = 0; // how far down your games you were
 function list() {
   const user = store.get('user'); if (!user) return open('home', null, true);
@@ -101,22 +103,13 @@ function list() {
   setTimeout(() => { waited = !box.querySelector('.game'); }, 60);
   fetchGames().then(all => {
     if (turn !== now) return; if (!all.length) return box.replaceChildren(el('div', { className: 'middle' }, el('p', { className: 'quiet', textContent: 'No finished games yet.' })));
-    box.replaceChildren(...all.map(g => { const [word, cls] = outcome(g), had = store.get('done:' + g.key); const b = btn([thumb(g), el('span', { className: 'who' }, el('em', { className: cls, textContent: word }), el('b', { textContent: foe(g) }), el('small', { textContent: [pace(g), when(g.at)].filter(Boolean).join('  ·  ') })), had ? el('span', { className: 'done', title: 'Your accuracy' }, icon('check-fat'), String(had.score)) : null, icon('caret-right')], () => look(g), `game ${cls || 'drew'}`); b.dataset.key = g.key; return b; })); if (moved || waited) scrolled = 0; else box.scrollTop = scrolled; box.onscroll = () => { scrolled = box.scrollTop; }; if (moved || waited) unfold(box, moved && !waited ? 230 : 0);
+    box.replaceChildren(...all.map(gameCard)); if (moved || waited) scrolled = 0; else box.scrollTop = scrolled; box.onscroll = () => { scrolled = box.scrollTop; }; if (moved || waited) unfold(box, moved && !waited ? 230 : 0);
   }, e => { if (turn === now) box.replaceChildren(el('div', { className: 'middle' }, el('h1', { textContent: e.paused ? 'You have a Daily game running' : 'That did not work' }), el('p', { className: 'quiet', textContent: e.message }), btn('Try again', list, 'go'))); });
 }
 
-// ---------- Your slips ----------
-// Every time each one happened. A tap opens the board at that move.
-const HOW_BAD = { 3: 'blunder', 2: 'mistake', 1: 'inaccuracy' };
-function slips() {
-  const user = store.get('user'), box = el('div', { className: 'list slips' }), now = turn + 1, read = new Map(); if (!user) return open('home', null, true);
-  const card = ({ g, p, worth }) => { let game = read.get(g.key); if (!game) read.set(g.key, game = C.loadGame(g.pgn)); const m = new Chess(game.fens[p - 1]).move(game.moves[p - 1].san), k = HOW_BAD[worth];
-    return btn([board(m.after, { flip: g.me === 'b', letters: false, marks: { [m.from]: KINDS[k].arrow, [m.to]: KINDS[k].arrow }, label: 'After the move' }), el('span', { className: 'who' }, el('b', { textContent: say(m) }), el('small', { textContent: [foe(g), when(g.at)].filter(Boolean).join('  ·  ') })), sign(k), icon('caret-right')], () => look(g, p), 'game slip'); };
-  const fill = () => box.replaceChildren(...habits(user).flatMap(s => [el('h2', {}, s.text, el('small', { textContent: `${s.times} times in ${s.games} games` })), ...s.all.map(card)]));
-  show('slips', 'paper', top('Back', 'home'), el('h1', { textContent: 'Your slips' }), box);
-  fetchGames().then(fill, e => { if (e.paused) box.replaceChildren(el('p', { className: 'quiet', textContent: e.message })); else fill(); }).then(() => { if (turn === now) { box.scrollTop = slid; box.onscroll = () => { slid = box.scrollTop; }; } });
-}
-let slid = 0, via = false; // how far down the slips you were, and whether the review was opened from there
+// ---------- Practice, in practice.js ----------
+let via = false; // the review was opened at one move from there, so Back goes back there
+Object.assign(SCREENS, practice({ show, open, back, top, look, foe, when, gameCard, fetchGames, backfill, getEngine: () => getEngine(), everyGame: () => games?.every || [], turn: () => turn }));
 
 // ---------- Paste a game ----------
 function paste() {
@@ -243,7 +236,7 @@ function review(p) {
   const foeRow = row(flip() ? 'w' : 'b'), youRow = row(R.me), moves = moveList(go);
   view = { p: null, mode: 'move', big, head, note, acts, g, prev, next, skip, moves, level(a, b) { const x = mine(a) * 100, y = mine(b) * 100, low = Math.min(x, y); was.style.height = low + '%'; diff.style.bottom = low + '%'; diff.style.height = Math.abs(x - y) + '%'; diff.className = y > x ? 'up' : 'down'; this.score.textContent = score(b); level.setAttribute('aria-label', `Who is winning: ${score(b)}. Your share is at the bottom.`); }, score: el('span', { className: 'score' }), foeRow, youRow };
   swipes(big);
-  show('review', 'paper', top(via ? 'Back' : 'Results', via ? 'slips' : 'results'), foeRow, el('div', { className: 'row' }, level, big), youRow, el('div', { className: 'about' }, head, note, acts), moves, g, el('div', { className: 'steer' }, prev, next, skip));
+  show('review', 'paper', top(via ? 'Back' : 'Results', via ? 'practice' : 'results'), foeRow, el('div', { className: 'row' }, level, big), youRow, el('div', { className: 'about' }, head, note, acts), moves, g, el('div', { className: 'steer' }, prev, next, skip));
   go(p ?? 0, true);
 }
 // What each side has taken by move p, and who is ahead.
@@ -263,7 +256,8 @@ function go(p, still) {
   if (!p) { view.big.set(board(R.game.fens[0], { flip: flip(), label: 'Starting position' }), undo && gliding(undo, {}, true)); view.level(R.positions[0][0], R.positions[0][0]); said('Start', null, C.openingName(R.game.tags)); return act(); }
   const i = p - 1, m = R.full[i], k = R.kinds[i], bad = isBad(k), own = m.color === R.me, ink = bad ? KINDS[k].arrow : LAST, marks = { [m.from]: ink, [m.to]: ink }, x = bad ? explain(R.game, R.positions, i, R.me) : null;
   view.big.set(board(m.after, { flip: flip(), marks, badge: [m.to, k], label: `${say(m)}. ${KINDS[k].name}` }), still ? null : undo ? gliding(undo, marks, true) : gliding(m, marks)); view.level(R.positions[i][0], R.positions[p][0]);
-  said(say(m), pill(k), bad ? x.you : [`Move ${m.before.split(' ')[5]}`, own ? 'You' : foe(R.g), spent(i)].filter(Boolean).join('  ·  '));
+  const off = own && bad && i && isBad(R.kinds[i - 1]), why = off ? `Missed chance  ·  ${x.you}` : bad ? x.you : ''; // they had just slipped too
+  said(say(m), pill(k), bad ? (off && why.length > 44 ? 'They slipped, and you let them off' : why) : [`Move ${m.before.split(' ')[5]}`, own ? 'You' : foe(R.g), spent(i)].filter(Boolean).join('  ·  '));
   const best = C.betterThan(R.game, R.positions, i);
   act(...(!bad ? [((b) => { b.disabled = !best; return b; })(btn([icon('star'), 'Best move'], () => better(i), 'go fill'))] : [btn(x.missed ? 'Watch the mate' : 'Watch why', () => watch(i, x.missed)), x.best ? btn([icon('star'), 'Best move'], () => better(i), own ? '' : 'go fill') : null, x.best && own ? btn('Try it', () => attempt(i), 'go fill') : null].filter(Boolean)));
 }
