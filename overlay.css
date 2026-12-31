@@ -50,7 +50,7 @@ button,input,textarea{font:inherit;min-height:44px;border-radius:9px;border:1.5p
 button{transition:scale .15s var(--ease),background-color .2s,border-color .2s,color .2s}button:hover{transition-duration:.15s,.12s,.12s,.12s}button:active:not(:disabled){scale:.97;transition-duration:.08s}header button:active:not(:disabled){scale:.93}
 .icon{width:1.1em;height:1.1em;flex:none;vertical-align:-.18em}button>.icon:not(:only-child){margin:0 .4em}button>.icon:first-child:not(:only-child){margin-left:0}button>.icon:last-child:not(:only-child){margin-right:0}
 .label{width:20px;height:20px;flex:none;display:block}
-.row{display:flex;gap:9px}.row>*{flex:1}.row>.sq{flex:0 0 44px;padding:0}.row>.skip{flex:0 0 auto;padding:8px 12px}.row>.wide{padding:0}.row>.best .icon{margin-right:6px}.row>.best{flex:0 0 auto;padding:8px 12px;white-space:nowrap;background:var(--accent);color:var(--on-accent);border-color:var(--accent)}.sum .row button{padding-inline:8px;white-space:nowrap}
+.row{display:flex;gap:9px}.row>*{flex:1}.row>.sq{flex:0 0 44px;padding:0}.row>.skip{flex:0 0 auto;padding:4px 12px;min-width:118px;line-height:1.15}.row>.skip small{display:block;font-size:12px;font-weight:550;color:var(--soft)}.meta .icon{color:var(--won)}.row>.wide{padding:0}.row>.best .icon{margin-right:6px}.row>.best{flex:0 0 auto;padding:8px 12px;white-space:nowrap;background:var(--accent);color:var(--on-accent);border-color:var(--accent)}.sum .row button{padding-inline:8px;white-space:nowrap}
 .field{position:relative}.over{position:absolute;inset:var(--frame-size);pointer-events:none}.over canvas{position:absolute;left:0;top:0;width:12.5%;height:12.5%}
 .board{display:block;width:100%;aspect-ratio:1;border-radius:5px;user-select:none}
 .graph{flex:none;height:84px;background:var(--graph-foe);overflow:hidden;border-radius:7px;border:1px solid var(--graph-line);cursor:ew-resize;touch-action:none;user-select:none}.graph svg{display:block;pointer-events:none}
@@ -59,6 +59,7 @@ button{transition:scale .15s var(--ease),background-color .2s,border-color .2s,c
 .kinds{--row:26px;display:flex;flex-direction:column}.kind{flex:1 1 var(--row);max-height:36px;display:grid;grid-template-columns:24px 1fr 22px 76px 1fr 24px;gap:8px;align-items:center}.kind .label{width:22px;height:22px}.kind small{font-weight:650;font-size:14px;line-height:22px;white-space:nowrap}.kind span{height:14px;display:flex}.kind .l{justify-content:end}.kind u{border-radius:4px;display:block}.kind>b{line-height:22px}.kind>b:last-child{text-align:right}
 .numbers{display:flex;flex-direction:column}.numbers .kinds{flex:1}
 .extra{overflow:clip;min-height:0;transition:flex .38s var(--ease),opacity .3s var(--ease),filter .3s var(--ease),visibility .38s}.numbers:not(.open) .extra{filter:blur(2px);flex:0 0 0px;opacity:0;visibility:hidden}.more .icon{transition:transform .3s var(--ease)}.open .more .icon{transform:scaleY(-1)}
+.turned{flex:none;display:flex;align-items:center;gap:11px;width:100%;min-height:50px;padding:5px 12px 5px 10px;text-align:left;line-height:1.25}.turned>span{flex:1;min-width:0}.turned small{display:block;font-size:12px;font-weight:550;color:var(--soft)}.turned b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.turned>.label{flex:none;width:24px;height:24px}.turned>.icon{flex:none;color:var(--soft)}
 .untimed{text-align:center;color:var(--soft);font-size:13px;margin-top:-6px}
 .more{flex:none;min-height:26px;height:26px;padding:0;margin-top:2px;border-color:transparent;background:none;color:var(--soft)}.more:hover{background:var(--zone);border-color:transparent}.more .icon{width:18px;height:18px}
 .mid{max-width:440px;margin:min(12vh,90px) auto 0;display:flex;flex-direction:column;gap:14px;text-align:center;width:100%}.peek .mid{margin-top:12px}
@@ -164,5 +165,15 @@ main:has(.two){padding:12px 16px 12px 14px;overflow:hidden;align-content:stretch
 .fresh .kind u{animation:grow .7s .25s var(--ease) both;transform-origin:left}.fresh .kind .l u{transform-origin:right}.fresh .graph svg{animation:draw 1s .3s var(--ease) both}
 .list button{animation:rise .45s calc(var(--i,0)*30ms) var(--ease) backwards}
 @media(prefers-reduced-motion:reduce){.extra,.numbers,.more .icon,.sum>.b,.sliding *{transition:none!important}.eval i,.eval b,.here,.bar i,#track i,button,.auto input,.auto input::after{transition:none}.list button{animation:none}button:active:not(:disabled),header button:active:not(:disabled){scale:none}}
+/* ---------- Room for "Where it turned" ---------- */
+/* In smaller panels the line about the formula makes way for it, then the rows and gaps close up a little, so that the overview still never scrolls. */
+.peek .sum:has(.turned) .what{display:none}.peek .sum:has(.turned) .side{gap:8px}.peek .sum:has(.turned) .kinds{--row:24px}
+@container panel (min-width:1400px) and (min-height:761px){.sum:has(.turned) .open .kinds{--row:30px}}
+@container panel (max-width:860px){.sum:has(.turned) .what{display:none}}
+@container panel (min-width:640px) and (max-width:860px){.sum:has(.turned)>.side{gap:10px}}
+@container panel (max-width:639px) and (min-height:780px){.sum:has(.turned){--board:min(100cqw - 74px,100cqh - 696px)}}
+@container panel (max-width:639px) and (min-height:900px){.sum:has(.turned):has(.open){--board:min(100cqw - 74px,100cqh - 754px)}}
+@container panel (max-height:760px){.sum:has(.turned) .what{display:none}}
+@container panel (max-height:680px){.sum:has(.turned) .numbers:not(.open) .kinds{--row:23px}.sum:has(.turned):has(.open) .graph{display:none}}
 /* The warning before games may be taken from the page, and where to find a PGN */
 .warning{display:grid;gap:10px;margin-top:12px;padding:14px;border:2px solid var(--accent);border-radius:12px;background:var(--card);font-size:14px;font-weight:500}.warning b{font-size:15px}.warning ul,.how ol{margin:0;padding-left:20px;display:grid;gap:5px}.set .auto+div>.auto{margin-top:12px}.how{margin:10px 0;font-size:14px;font-weight:500}.how ol{margin-top:6px}

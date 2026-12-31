@@ -314,6 +314,11 @@ function autoSwitch() {
   chrome.storage.local.get('autoAnalyse').then(a => { box.checked = !!a.autoAnalyse; });
   return el('label', { className: 'auto after' }, box, el('span', {}, 'Analyse automatically', el('small', { textContent: 'Takes each finished game from the page, without a press' })));
 }
+// Which move decided the game. A press opens it.
+function turned() {
+  const i = C.turningPoint(R.game, R.positions, R.grades, R.kinds.map((_, i) => i).filter(i => isBad(R.kinds[i]))); if (i === null) return null;
+  const b = btn([sign(R.kinds[i]), el('span', {}, el('small', { textContent: `Where it turned  ·  ${R.game.moves[i].color === R.me ? 'You' : 'Them'}` }), el('b', { textContent: say(R.full[i]) })), icon('caret-right')], () => go(i + 1), 'turned'); return b;
+}
 // Taking games from the page. Turning it on first shows what that means, and nothing changes until you accept.
 function importChoice(part) {
   const box = el('input', { type: 'checkbox', checked: can }), more = el('div'); box.setAttribute('role', 'switch');
@@ -343,7 +348,7 @@ function overview() {
   if (fresh) setTimeout(() => document.querySelector('.fresh')?.classList.remove('fresh'), 1800);
   show(el('div', { className: `two sum${fresh ? ' fresh' : ''}` }, big,
     el('div', { className: 'side' }, what(), el('div', { className: 'rings' }, ring(R.precision[R.me], 'You', 'var(--you)', pace(R.me), fresh), ring(R.precision[flip() ? 'w' : 'b'], foe || 'Opponent', 'var(--foe)', pace(flip() ? 'w' : 'b'), fresh)), R.game.spent.some(t => t !== null) ? null : el('div', { className: 'untimed', textContent: 'This game came without move times' }),
-      numbers(k => line(k, n(k, true), n(k, false), top)), graph(null, go),
+      turned(), numbers(k => line(k, n(k, true), n(k, false), top)), graph(null, go),
       el('div', { className: 'row' }, btn(['From the start', icon('play')], () => go(1), 'go'), R.errors.length ? btn('My mistakes', () => go(R.errors[0] + 1)) : null), btn('Other games', () => pick()))));
 }
 const moment = i => { view = null; go(i + 1, false, true); };
@@ -433,11 +438,11 @@ function go(p, still, back) {
   if (!view) {
     const level = evaluation(), big = stage(level), title = el('div', { className: 'head' }), detail = el('div', { className: 'detail' }), g = graph(p, go), moves = moveList(go);
     const b = { prev: btn(icon('caret-left'), () => go(view.p - 1), 'wide', 'Previous move'), next: btn(icon('caret-right'), () => go(view.p + 1), 'wide', 'Next move') };
-    view = { big, title, level, detail, moves, g, b, skip: btn('Next mistake', () => go((R.errors.find(i => i + 1 > view.p) ?? R.errors[0]) + 1), 'skip'), best: btn([icon('star'), 'Best move'], () => view.better ? go(view.p) : better(), 'best') }; view.skip.disabled = !R.errors.length;
+    view = { big, title, level, detail, moves, g, b, skip: btn('', () => { const i = R.errors.find(i => i + 1 > view.p); i === undefined ? finish() : go(i + 1); }, 'skip'), best: btn([icon('star'), 'Best move'], () => view.better ? go(view.p) : better(), 'best') };
     new ResizeObserver(() => { if (detail.isConnected && view?.detail === detail) moves.fit(place()); }).observe(moves);
     show(el('div', { className: 'two' }, big, el('div', { className: 'side panel' }, el('div', { className: 'card' }, el('div', { className: 'about' }, title), detail, moves), el('div', { className: 'steer' }, g, el('div', { className: 'row' }, b.prev, b.next, view.best, view.skip)))));
-  } else if (view.p === p && !view.better) return;
-  $('back').hidden = false; view.p = p; view.better = null; view.best.disabled = !p || !C.betterThan(R.game, R.positions, p - 1); view.best.setAttribute('aria-pressed', false); view.g.set(p); view.b.prev.disabled = p === 0; view.b.next.disabled = p === n;
+  } else if (view.p === p && !view.better && !view.done) return;
+  $('back').hidden = false; view.p = p; view.better = null; view.done = false; ahead(p); view.best.disabled = !p || !C.betterThan(R.game, R.positions, p - 1); view.best.setAttribute('aria-pressed', false); view.g.set(p); view.b.prev.disabled = p === 0; view.b.next.disabled = p === n;
   const undo = !still && from === p + 1 ? R.full[p] : null;
   if (!p) { view.big.set(board(R.game.fens[0], { flip: flip(), label: 'Starting position' }), 0, undo && gliding(undo, {}, true)); view.title.replaceChildren(el('h1', { textContent: 'Start' })); view.level.set(R.positions[0][0], R.positions[0][0]); unfold(0, !still); return; }
   const i = p - 1, m = R.full[i], k = R.kinds[i], K = KINDS[k], x = explain(R.game, R.positions, i, R.me), f = flip(), bad = isBad(k), own = m.color === R.me;
@@ -450,6 +455,13 @@ function go(p, still, back) {
   const why = x.missed ? btn('Watch the mate', () => flow(size, () => watch(i, true))) : btn('Watch why', () => flow(size, () => watch(i)));
   unfold(p, !still, ...(bad ? [el('div', { className: 'cost' }, el('b', { textContent: x.you }), why),
     ...(x.best ? [el('div', { className: 'could' }, el('b', { textContent: own ? 'What you could have played' : 'What they could have played' }), el('div', {}, own ? btn('Try it', () => flow(size, () => attempt(i))) : null, btn('Show', better, 'go', `Show the better move: ${say(x.best)}`)))] : [])] : []));
+}
+// The button says which mistake is next, and ends when there are no more.
+function ahead(p) { const k = R.errors.findIndex(i => i + 1 > p), n = R.errors.length; view.skip.disabled = !n; view.skip.replaceChildren(...(n && k < 0 ? ['Finish'] : ['Next mistake', el('small', { textContent: n ? `${k + 1} of ${n}` : 'none' })])); }
+function finish() {
+  const n = R.errors.length; if (view.better) go(view.p); view.done = true; view.skip.disabled = true;
+  view.title.replaceChildren(el('div', { className: 'meta' }, el('span', { textContent: n === 1 ? 'Only one in this game' : `${n} in this game` }), icon('check-fat')), el('h1', { textContent: n === 1 ? 'That was your mistake' : 'That was your last mistake' }));
+  unfold(view.p, true, el('div', { className: 'row' }, btn('Start again', () => go(R.errors[0] + 1)), btn('Overview', () => $('back').click(), 'go'))); appear(view.title);
 }
 // Shows the better move beside the one that was played, on the board as it was before. Any step goes back to the game.
 function better() {
