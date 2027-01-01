@@ -21,6 +21,7 @@ import { gameCard } from './lib/practice/cards.js';
 import * as scene from './scene.js';
 import { listen, sound, tone } from './lib/sound.js';
 import { between } from './lib/between.js';
+import { clip, gem } from './clip.js';
 const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
 const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) k in n && k !== 'style' ? n[k] = v : n.setAttribute(k, v); n.append(...kids.flat().filter(k => k != null)); return n; };
 const svg = (tag, attrs = {}, ...kids) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); n.append(...kids); return n; };
@@ -277,7 +278,7 @@ async function review(pgn, me, p, from) { await book();
   try {
     const game = C.loadGame(pgn);
     if (!G.hasEnded(game.tags)) return busy = false, note('This game is not over', 'Come back when it has finished.');
-    const key = 'look:' + C.gameId(game); let positions = (await chrome.storage.local.get(key))[key]?.positions; const fresh = !positions;
+    const key = 'look:' + C.gameId(game); const had = (await chrome.storage.local.get(key))[key]; let positions = had?.reading === C.READING ? had.positions : null; /* done again when it is from before the scores were put right */ const fresh = !positions;
     scene.load(game.moves, game.fens[0], me === 'b');
     if (!positions) {
       const mineNow = working(), now = follows(mineNow, game, me); if (size !== 'small' && !flowing && !moving) { scene.hold(); scene.aim(); }
@@ -286,7 +287,7 @@ async function review(pgn, me, p, from) { await book();
       if (!positions) { busy = false; return; }
       const old = Object.entries(await chrome.storage.local.get(null)).filter(([k]) => k.startsWith('look:')).sort((a, b) => a[1].at - b[1].at);
       if (old.length > 59) await chrome.storage.local.remove(old.slice(0, old.length - 59).map(o => o[0]));
-      await chrome.storage.local.set({ [key]: { positions, at: Date.now() } });
+      await chrome.storage.local.set({ [key]: { positions, reading: C.READING, at: Date.now() } });
       if (size !== 'small') await now.end(); if (mineNow.over) { busy = false; return; } // the board plays the last moves first
     }
     R = { ...judged(listing(pgn, me, game), game, positions), pgn, full: game.moves.map((m, i) => new Chess(game.fens[i]).move(m.san)) }; store.ready.then(() => { const mark = R?.precision[R.me]; if (mark != null) store.keep('done:', R.g.key, { score: Math.round(mark), at: Date.now() }, 200); learn(R); }).catch(e => console.warn(e)); // for Practice
@@ -425,7 +426,29 @@ function overview() {
     el('div', { className: 'row' }, R.errors.length ? btn(R.errors.length === 1 ? 'My mistake' : `My ${R.errors.length} mistakes`, () => go(R.errors[0] + 1), 'go') : null, btn('From the start', () => go(1), R.errors.length ? '' : 'go'))], `sum${fresh ? ' fresh' : ''}`));
 }
 // The game as a picture and a link, to send to a friend. The whole game is in the link, and the website opens it.
-const pictured = () => { const b = btn('Share', async () => { b.disabled = true; try { const [{ gamePicture, send }, { pack }] = await Promise.all([import('./lib/practice/card.js'), import('./lib/link.js')]), t = pack(R, /lichess/i.test(`${R.g.key} ${R.game.tags.Site}`) ? 'lichess' : /chess\.com/i.test(`${R.g.key} ${R.game.tags.Site}`) ? 'chess' : null), how = await send(await gamePicture(R), 'Retrospect', 'my-game', t && `https://aboudirazzo.uk/retrospect/#game=${t}`); b.textContent = /copied/.test(how) ? 'Picture saved, link copied' : 'Picture saved'; } catch { b.textContent = 'That did not work'; } finally { b.disabled = false; } }, 'plain'); return b; };
+const sendGame = async b => { b.disabled = true; try { const [{ gamePicture, send }, { pack }] = await Promise.all([import('./lib/practice/card.js'), import('./lib/link.js')]), t = pack(R, /lichess/i.test(`${R.g.key} ${R.game.tags.Site}`) ? 'lichess' : /chess\.com/i.test(`${R.g.key} ${R.game.tags.Site}`) ? 'chess' : null), how = await send(await gamePicture(R), 'Retrospect', 'my-game', t && `https://aboudirazzo.uk/retrospect/#game=${t}`); b.textContent = /copied/.test(how) ? 'Picture saved, link copied' : 'Picture saved'; } catch { b.textContent = 'That did not work'; } finally { b.disabled = false; } };
+const pictured = () => { const b = btn('Share', () => { const i = gem(R); i < 0 ? sendGame(b) : choices(b, i); }, 'plain'); return b; };
+// With a move worth showing, Share first asks: a video of it, or the picture.
+function choices(b, i) {
+  const had = document.querySelector('.choices'); if (had) return had.shut();
+  const one = (name, text, small, act) => btn([icon(name), el('span', {}, text, el('small', { textContent: small }))], () => { box.shut(); act(); }), home = b.closest('.two');
+  const box = el('div', { className: 'choices', role: 'menu' }, one('film', R.kinds[i] === 'brilliant' ? 'Clip of your brilliant move' : R.game.moves[i].san.includes('#') ? 'Clip of your checkmate' : 'Clip of your best move', 'A short video', () => filming(i)), one('share', 'Picture and link', 'Your friend sees the whole game', () => sendGame(b)));
+  const away = e => { if (!box.isConnected) return box.shut(); if (e.type === 'keydown' ? e.key !== 'Escape' : box.contains(e.target) || b.contains(e.target)) return; if (e.type === 'keydown') { e.stopImmediatePropagation(); b.focus(); } box.shut(); }; // Esc shuts only this, not the panel
+  for (const c of box.children) c.setAttribute('role', 'menuitem'); b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'true');
+  box.shut = () => { removeEventListener('pointerdown', away, true); removeEventListener('keydown', away, true); box.remove(); b.setAttribute('aria-expanded', 'false'); };
+  home.append(box); const at = box.offsetParent.getBoundingClientRect(), r = b.getBoundingClientRect(); box.style.bottom = `${at.bottom - r.top + 6}px`; box.style.right = `${Math.max(12, at.right - r.right - 20)}px`;
+  addEventListener('pointerdown', away, true); addEventListener('keydown', away, true); box.firstChild.focus({ preventScroll: true }); appear(box);
+}
+// The clip being made, and then playing. Like the rest, it stays off while a game is running.
+async function filming(i) {
+  const now = R, mineNow = ++turn, over = () => turn !== mineNow || !shot.isConnected, again = () => { R = now; filming(i); }; if (!await free(await savedName(), mineNow, again)) return;
+  const canvas = el('canvas'), shot = el('div', { className: 'shot' }, canvas), line = el('p', { role: 'status', textContent: 'Making your clip' }), fill = el('i'), bar = el('div', { className: 'bar' }, fill), row = el('div', { className: 'row' }), page = el('div', { className: 'clip' }, shot, line, bar, row); page.dataset.tall = 744;
+  await flow(size, () => { view = null; progress(); $('refresh').hidden = $('import').hidden = true; backTo('Results', () => { turn++; flow(size, overview, true); }); show(page); }); if (over()) return;
+  let got; try { got = await clip(now, i, document.querySelector('#sprite svg').outerHTML, canvas, p => { fill.style.width = `${p * 100}%`; }, over); } catch (e) { console.warn(e); if (!over()) { bar.style.visibility = 'hidden'; put(line, 'The clip could not be made here'); swap(row, btn('Try again', again, 'go')); } return; }
+  if (!got || over()) return; const video = el('video', { src: got.url, loop: true, muted: true, playsInline: true, onclick: () => { video.paused ? video.play() : video.pause(); } }); video.setAttribute('aria-label', 'Your clip');
+  video.onloadeddata = () => { if (over()) return; shot.replaceChildren(video); video.play().catch(() => { video.controls = true; }); }; video.load(); bar.style.visibility = 'hidden'; put(line, 'Ready for TikTok, Reels and Shorts');
+  swap(row, btn([icon('download-simple'), 'Save the video'], () => { el('a', { href: got.url, download: got.name }).click(); put(line, 'Saved to your downloads'); }, 'go'));
+}
 const moment = i => { view = null; go(i + 1, false, true); };
 // A move in the list: which piece, and where it goes.
 const brief = m => [man(m.color + m.piece), m.san.startsWith('O-O') ? 'Castle' : `${m.captured ? 'takes ' : ''}${m.to}`];

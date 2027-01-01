@@ -13,14 +13,17 @@ let sprite = null, draw = null, game = null, goal = null, from = null, last = nu
 const spin = { turn: 0, pitch: 0, vt: 0, vp: 0, on: false };
 
 // Where every piece is after each move. A piece keeps its place in the list for the whole game, so it can glide between any two moves.
-export function load(moves = [], start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', black = false) {
+export function places(moves, start) {
   const men = new Chess(start).board().flat().filter(Boolean).map(p => ({ id: p.type, w: +(p.color === 'w'), ...spotOf(p.square), on: true })), snap = () => men.map(m => [m.x, m.y, 0, +m.on, m.id]), find = (x, y) => men.find(m => m.on && m.x === x && m.y === y), all = [snap()];
   for (const m of moves) {
     const a = spotOf(m.from), b = spotOf(m.to), p = find(a.x, a.y), hit = find(b.x, b.y) || (/e/.test(m.flags) ? find(b.x, a.y) : null); if (hit) hit.on = false;
     if (/[kq]/.test(m.flags)) { const short = /k/.test(m.flags), r = find(short ? 7 : 0, a.y); if (r) r.x = short ? 5 : 3; }
     if (p) { Object.assign(p, b); if (m.promotion) p.id = m.promotion; } all.push(snap());
   }
-  const same = game && game.white.length === men.length && game.white.every((w, i) => w === men[i].w); game = { black, white: men.map(m => m.w), all, n: moves.length }; if (!same) last = null;
+  return { all, white: men.map(m => m.w) };
+}
+export function load(moves = [], start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', black = false) {
+  const now = places(moves, start), same = game && game.white.length === now.white.length && game.white.every((w, i) => w === now.white[i]); game = { black, ...now, n: moves.length }; if (!same) last = null;
 }
 const spotOf = q => ({ x: 'abcdefgh'.indexOf(q[0]), y: q[1] - 1 });
 // The board on the screen now shows the game after move `ply`.
@@ -32,7 +35,7 @@ export const unfollow = () => { following?.done?.(); following = null; };
 
 export async function make(text) { sprite = text ?? sprite; if (!sprite) return; draw = await board3d(canvas, sprite); size = ''; if (goal) wake(); }
 function sharp() { const w = innerWidth, h = innerHeight, d = Math.min(3, devicePixelRatio || 1), now = [w, h, d].join(); if (now !== size) { size = now; draw.size(w, h, d); } }
-const travel = (a, b, t, hop) => a.length !== b.length ? b : a.map((p, i) => { const q = b[i], far = Math.hypot(q[0] - p[0], q[1] - p[1]) > .01; return [lerp(p[0], q[0], t), lerp(p[1], q[1], t), lerp(p[2], q[2], t) + (far ? Math.sin(Math.PI * t) * hop * (p[4] === 'n' ? 2.2 : 1) : 0), p[3] > q[3] ? 1 - clamp(t * 2 - 1) : lerp(p[3], q[3], t), t < .9 ? p[4] : q[4]]; });
+export const travel = (a, b, t, hop) => a.length !== b.length ? b : a.map((p, i) => { const q = b[i], far = Math.hypot(q[0] - p[0], q[1] - p[1]) > .01; return [lerp(p[0], q[0], t), lerp(p[1], q[1], t), lerp(p[2], q[2], t) + (far ? Math.sin(Math.PI * t) * hop * (p[4] === 'n' ? 2.2 : 1) : 0), p[3] > q[3] ? 1 - clamp(t * 2 - 1) : lerp(p[3], q[3], t), t < .9 ? p[4] : q[4]]; });
 
 // Where the board goes on this screen: tilted in the room kept for it (.slot), or flat where the page's own board is.
 function spot() {

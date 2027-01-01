@@ -23,7 +23,7 @@ If you look up an opponent in Practice, the request holds that player's username
 
 As with any web request, the site you ask sees your internet address. The privacy policies of [Chess.com](https://www.chess.com/legal/privacy) and [Lichess](https://lichess.org/privacy) cover what they do with that.
 
-**Share** sends nothing by itself. It saves a picture and copies a link for you to send. A link to a game holds the moves, result, date and both players' names, so anyone you give it to can see them. It opens on the developer's website, aboudirazzo.uk, which keeps only daily totals such as the number of visits. The game sits in the part of the link that browsers don't send to a website.
+**Share** sends nothing by itself. It saves a picture and copies a link for you to send. It can also make a short video of your best move. The video is made on your computer, shows your username, and is only saved when you press **Save the video**. A link to a game holds the moves, result, date and both players' names, so anyone you give it to can see them. It opens on the developer's website, aboudirazzo.uk, which keeps only daily totals such as the number of visits. The game sits in the part of the link that browsers don't send to a website.
 
 The chess engine runs on your computer. Your games are not sent anywhere to be analysed.
 

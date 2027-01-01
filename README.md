@@ -48,6 +48,7 @@ Then press **My mistakes**, or **From the start** to walk through every move.
 | Practise your own mistakes, puzzles and endgames | **Other games**, then **Practice** |
 | Play against the computer, or a friend beside you | **Other games**, then **Play a game** |
 | Send a game to a friend | **Share**, under the results |
+| Make a short video of your best move | **Share**, then **Clip**, when you had a great move or a checkmate |
 | Review a game against a bot | [Paste its PGN](#find-a-pgn), or turn on [Import from the page](#import-from-the-page) |
 | Make the panel bigger or smaller | The two arrows at the top right, or drag its edge |
 | Open the game in its own tab | The knight at the top of the panel |
