@@ -62,7 +62,9 @@ Then press **My mistakes**, or **From the start** to walk through every move.
 
 ### On your phone
 
-Nothing to install: open [aboudirazzo.uk/retrospect](https://aboudirazzo.uk/retrospect/).
+Nothing to install: open [aboudirazzo.uk/retrospect](https://aboudirazzo.uk/retrospect/). You don't need an account to try it.
+
+<p align="center"><a href="showcase/clip/clip.mp4"><img src="showcase/clip/clip.gif" width="280" alt="Winning a famous game in two moves, then a warning before losing the queen"></a></p>
 
 | | | | |
 | --- | --- | --- | --- |

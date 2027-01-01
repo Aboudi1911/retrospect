@@ -13,6 +13,10 @@ Photos of Retrospect in the Earthy Green theme, taken on 1 January 2027 from ext
 
 ## The website on a phone
 
+<p align="center"><img src="clip/clip.gif" width="280" alt="A 15 second clip of the website on a phone"></p>
+
+[The clip as a video](clip/clip.mp4)
+
 | | | | |
 | --- | --- | --- | --- |
 | ![First screen](phone/1-home.png)<br>First screen | ![Your games](phone/2-games.png)<br>Your games | ![Results](phone/3-results.png)<br>Results | ![A mistake](phone/4-mistake.png)<br>A mistake |
