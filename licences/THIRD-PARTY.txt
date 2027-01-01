@@ -1,6 +1,6 @@
 Retrospect is free software under the GNU General Public License, version 3 (LICENSE.txt).
 Its chess pieces and knight logo are its own drawings, under the same licence.
-Compatible with Chess.com. Not affiliated with or endorsed by Chess.com.
+Works with Chess.com and Lichess. Not affiliated with or endorsed by either.
 
 Parts made by others:
 
@@ -9,5 +9,6 @@ Stockfish 18 lite, single-threaded, by the Stockfish developers and Nathan Rugg.
   Source code: https://github.com/nmrugg/stockfish.js/tree/93c994592dcf3b4b21052ab925e9b534df9c0918 and https://github.com/official-stockfish/Stockfish
 chess.js 1.4.0 by Jeff Hlywa. BSD-2-Clause, see chess-js.txt.
 Opening names from lichess-org/chess-openings. CC0, see chess-openings.txt.
+Puzzles, and the games in Guess the rating, from the Lichess open database (https://database.lichess.org). CC0.
 Phosphor Icons. MIT, see phosphor-icons.txt.
 Inter and Fraunces fonts. SIL Open Font License 1.1, see inter-font.txt and fraunces-font.txt.

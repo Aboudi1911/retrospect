@@ -2,8 +2,8 @@
    To add a theme: copy a block from part 2, change the name in [data-theme="..."] and the colours, then add the name to
    the list in lib/themes.js. Those colours are all it needs. Everything in part 1 marked "follows" is worked out from them,
    and can still be set in a theme's block to break away. A name that ends in "dark" also gets the dark set at the bottom. */
-@font-face{font-family:Inter;src:url(fonts/inter.woff2) format("woff2");font-weight:100 900}
-@font-face{font-family:Fraunces;src:url(fonts/fraunces.woff2) format("woff2");font-weight:100 900} /* only for the name Retrospect */
+@font-face{font-family:Inter;src:url(fonts/inter.woff2) format("woff2");font-weight:400 700;font-display:swap}
+@font-face{font-family:Fraunces;src:url(fonts/fraunces.woff2) format("woff2");font-weight:700} /* only for the name Retrospect */
 
 /* ---------- Part 1: Standard, and what every other theme starts from ---------- */
 :root, [data-theme="standard"] {
@@ -33,7 +33,7 @@
   --better: var(--zone);        /* follows */
   --better-ink: var(--ink);     /* follows */
   --better-line: var(--accent); /* follows: border of the small board, line in the list */
-  --better-move: #0d6630;       /* arrow and squares of the better move */
+  --better-move: #063a19;       /* arrow and squares of the better move */
   /* The board */
   --board-light: #eef1f3;
   --board-dark: #9fadb7;
@@ -121,7 +121,7 @@
   --last: #f0f4e4; --reply: #f4f8f2; --hint: #cfe8c8;
   --foe: #e8bd92; --ring: #1f3a27; --eval-you: #6a9e6d; --eval-you-ink: #08140c; --eval-foe: #1f3a27; --eval-foe-ink: #e8f1e5;
   --graph-foe: #122418; --graph-you: #33533a; --graph-edge: #a6d19e; --graph-line: #6a9e6d; --graph-best: #4aa5f8; --slider: #e8f1e5;
-  --white-rim: #17281a; --black-piece: #0a150d; --black-rim: #cde4c4; --tile: var(--zone); --better-move: #c9f58f;
+  --white-rim: #17281a; --black-piece: #0a150d; --black-rim: #cde4c4; --tile: var(--zone); --better-move: #d9ffa6;
 }
 [data-theme="gold-dark"] {
   --font: Inter, system-ui, sans-serif;
@@ -132,7 +132,7 @@
   --last: #fbf3df; --reply: #fbf7ec; --hint: #f8e6ad;
   --foe: #7cc0c4; --ring: #3a2c12; --eval-you: #dca432; --eval-you-ink: #13100c; --eval-foe: #3a2c12; --eval-foe-ink: #ebe4d5;
   --graph-foe: #221b12; --graph-you: #59431a; --graph-edge: #dca432; --graph-line: #dca432; --graph-best: #4aa5f8; --slider: #ebe4d5;
-  --white-rim: #211b10; --black-piece: #130f07; --black-rim: #f0dba6; --tile: var(--zone); --better-move: #a8f0a0;
+  --white-rim: #211b10; --black-piece: #130f07; --black-rim: #f0dba6; --tile: var(--zone); --better-move: #bdffb0;
 }
 [data-theme="purple-dark"] {
   --font: Inter, system-ui, sans-serif;
@@ -143,7 +143,7 @@
   --last: #f6effc; --reply: #f8f3fc; --hint: #e8d5f8;
   --foe: #7ccac8; --ring: #301a4c; --eval-you: #a77bd6; --eval-you-ink: #170d26; --eval-foe: #301a4c; --eval-foe-ink: #ede4f6;
   --graph-foe: #1d102f; --graph-you: #4a2f69; --graph-edge: #b284d9; --graph-line: #b284d9; --graph-best: #4aa5f8; --slider: #ede4f6;
-  --white-rim: #24143a; --black-piece: #150a24; --black-rim: #e2cef3; --tile: var(--zone); --better-move: #a6f5b0;
+  --white-rim: #24143a; --black-piece: #150a24; --black-rim: #e2cef3; --tile: var(--zone); --better-move: #b8ffc4;
 }
 /* On dark boards the arrows are light. */
 [data-theme$="dark"] {

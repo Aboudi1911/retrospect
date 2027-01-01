@@ -1,6 +1,7 @@
 import { finishedGames, latestGames, runningGames, isGame } from './lib/games.js';
+import * as lichess from './lib/lichess.js';
 
-// Every chess.com page gets a small tab on its right edge. It sits idle until it is pulled out, or until the game in that
+// Every Chess.com and Lichess page gets a small tab on its right edge. It sits idle until it is pulled out, or until the game in that
 // browser tab has ended. "Ended" means Chess.com lists it as finished in its published data. Nothing is analysed before that.
 // Besides a tab's address and title, the page is used for two things. One is noticing that the end-of-game pop-up is showing
 // (only that it is there, see OVER). The other is taking a finished
@@ -54,7 +55,7 @@ function place(mode, src, tab, saved, board, shape) {
   const level = () => { const w = saved ? saved.w * innerWidth : 0; return !w ? 'full' : w > widest() - 24 && widest() > wide() + 24 ? 'max' : w < wide() * .85 ? 'mid' : 'full'; };
   const bigger = () => f.dataset.board || board || level(), held = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const measure = size => {
-    const [w, h] = size === 'peek' ? [Math.min(440 + tab, widest()), held(+f.dataset.fit || 0, 660, most())] // as tall as what is in it, and never less than the results need; the same number is in overlay.css
+    const [w, h] = size === 'peek' ? [Math.min(440 + tab, widest()), held(+f.dataset.fit || 0, 640, most())] // as tall as what is in it; the same least height is in overlay.js
       : size === 'max' ? [widest(), most()] : saved && level() === size ? [held(saved.w * innerWidth, least.w, widest()), held(saved.h * innerHeight, least.h, most())] : [Math.min((size === 'mid' ? 560 : 1180) + tab, widest()), most()];
     return { size, w, h };
   };
@@ -136,9 +137,15 @@ function place(mode, src, tab, saved, board, shape) {
   return f.dataset.size;
 }
 
-// The game a chess.com address points to, or null when it is not a chess.com page.
+// Pages on Lichess whose address looks like a game's: eight letters.
+const PAGES = /^(analysis|practice|training|streamer|timeline|settings|password|features|tutorial|ublog|donation|patronage)$/i;
+// The game an address points to, or null when it is on neither site.
 function locate(address) {
   let url; try { url = new URL(address); } catch { return null; }
+  if (url.hostname === 'lichess.org') { // a game is eight characters, or twelve when it is yours
+    const id = /^\/([A-Za-z0-9]{8})(?:[A-Za-z0-9]{4})?(?:\/(?:white|black))?\/?$/.exec(url.pathname)?.[1] || '', game = id && !PAGES.test(id) ? id : '';
+    return { play: !!game, id: game, kind: 'lichess' };
+  }
   if (!/^(www\.)?chess\.com$/.test(url.hostname)) return null;
   const play = /^\/(play|game|live)\b/.test(url.pathname), id = /\/(\d{6,})(?:[/?#]|$)/.exec(url.pathname + '/')?.[1] || '';
   return { play, id, kind: /daily/.test(url.pathname) ? 'daily' : /live/.test(url.pathname) ? 'live' : play && !id ? 'play' : '' }; // 'play': a board whose address does not say which game
@@ -211,11 +218,12 @@ async function follow(tabId, url) {
 }
 async function check() {
   const tabs = await watched(), { user } = await chrome.storage.local.get('user');
-  if (user) for (const [key, t] of Object.entries(tabs)) {
-    if (t.done) continue;
+  for (const [key, t] of Object.entries(tabs)) {
+    if (t.done || !user && t.kind !== 'lichess') continue;
     const tabId = +key, tab = await chrome.tabs.get(tabId).catch(() => null);
     if (!tab || locate(tab.url)?.id !== t.id) continue; // moved on, and its own event is on the way
     if (Date.now() - t.since > GIVE_UP) { t.done = true; continue; }
+    if (t.kind === 'lichess') { await ended(tabId, t); continue; }
     const recent = g => g.end_time * 1000 > t.since - 2 * MINUTE, here = g => t.id ? isGame(g, t.kind, t.id) : recent(g);
     const game = (await latestGames(user, here)).find(here); if (!game) continue;
     // A game that was over long before the page opened is one being looked back at, so it waits for you to pull the tab.
@@ -230,6 +238,13 @@ async function check() {
   }
   await keep(tabs);
 }
+// On Lichess the address always says which game it is, so one question is enough: is that game over?
+async function ended(tabId, t) {
+  const game = await lichess.byId(t.id).catch(() => undefined); if (game === undefined || game && !game.over) return; // no answer, or still being played
+  t.done = true; if (!game || game.rules !== 'chess' || game.end_time * 1000 < t.since - 2 * MINUTE) return; // not a game, or one being looked back at
+  if (locate((await chrome.tabs.get(tabId).catch(() => null))?.url)?.id !== t.id) return;
+  await frame(tabId, 'auto', address(t, true)); tell({ begin: true, tabId });
+}
 chrome.tabs.onUpdated.addListener((tabId, info, tab) => { if (tab.url && (info.url || info.status === 'complete')) inTurn(() => follow(tabId, tab.url)); });
 chrome.tabs.onRemoved.addListener(tabId => inTurn(async () => { const tabs = await watched(); if (tabs[tabId]) { delete tabs[tabId]; await keep(tabs); } }));
 // The alarm can only ring every 30 seconds, so each one looks three times, 10 seconds apart.
@@ -239,4 +254,4 @@ chrome.alarms.onAlarm.addListener(async () => {
     await inTurn(check); if (!Object.values(await watched()).some(t => !t.done)) return;
   }
 });
-chrome.runtime.onInstalled.addListener(() => inTurn(async () => { for (const t of await chrome.tabs.query({ url: 'https://www.chess.com/*' })) { await frame(t.id, 'remove').catch(() => {}); await follow(t.id, t.url); } }));
+chrome.runtime.onInstalled.addListener(() => inTurn(async () => { for (const t of await chrome.tabs.query({ url: ['https://www.chess.com/*', 'https://lichess.org/*'] })) { await frame(t.id, 'remove').catch(() => {}); await follow(t.id, t.url); } }));

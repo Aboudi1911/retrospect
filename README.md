@@ -26,13 +26,13 @@ Firefox removes it when you close the browser, because it only keeps add-ons tha
 
 ### Check that it works
 
-Open any Chess.com page. A small knight sits on the right edge. Click it to open the panel.
+Open any Chess.com or Lichess page. A small knight sits on the right edge. Click it to open the panel.
 
 ## Use it
 
 1. **Finish a game.** The panel slides out by itself.
 2. **Tap your name.** Only the first time.
-3. **Wait for the review.** Chess.com can take a few minutes to list a new game. If you see **Find my game**, press it and pick the game. A ring round the knight shows progress, and a tick means the review is ready.
+3. **Wait for the review.** Lichess games are ready almost at once. Chess.com can take a few minutes to list a new game. If you see **Find my game**, press it and pick the game. A ring round the knight shows progress, and a tick means the review is ready.
 
 Then press **My mistakes**, or **From the start** to walk through every move.
 
@@ -45,6 +45,9 @@ Then press **My mistakes**, or **From the start** to walk through every move.
 | See how it would have gone | **Play it out**, once the best move is showing |
 | Find a better move yourself | **Try it** |
 | Review an older game | **Other games** |
+| Practise your own mistakes, puzzles and endgames | **Other games**, then **Practice** |
+| Play against the computer, or a friend beside you | **Other games**, then **Play a game** |
+| Send a game to a friend | **Share**, under the results |
 | Review a game against a bot | [Paste its PGN](#find-a-pgn), or turn on [Import from the page](#import-from-the-page) |
 | Make the panel bigger or smaller | The two arrows at the top right, or drag its edge |
 | Open the game in its own tab | The knight at the top of the panel |
@@ -57,15 +60,13 @@ Then press **My mistakes**, or **From the start** to walk through every move.
 | ![Accuracy and move counts for both players](showcase/computer/1-results.png) | ![The better move on the board](showcase/computer/3-best-move.png) |
 | ![Practice, made from your own games](showcase/computer/4-practice.png) | ![The themes in Settings](showcase/computer/6-settings.png) |
 
-The photos show the newest version. The download is updated less often, so it can look different and have fewer features.
-
 ### On your phone
 
 Nothing to install: open [aboudirazzo.uk/retrospect](https://aboudirazzo.uk/retrospect/).
 
 | | | | |
 | --- | --- | --- | --- |
-| ![The first screen, with your latest game](showcase/phone/1-home.png) | ![The results of a game](showcase/phone/3-results.png) | ![The better move on the board](showcase/phone/5-best-move.png) | ![How you play](showcase/phone/7-how-you-play.png) |
+| ![The first screen, with your latest game](showcase/phone/1-home.png) | ![The results of a game](showcase/phone/3-results.png) | ![The better move on the board](showcase/phone/5-best-move.png) | ![Your chess personality](showcase/phone/7-how-you-play.png) |
 
 More in the [showcase folder](showcase).
 
@@ -80,7 +81,7 @@ A PGN is the text of a game. To copy one from Chess.com:
 
 ### Import from the page
 
-This reviews a game as soon as it ends, bots included, without waiting for Chess.com to list it. It is **off** until you turn it on in Settings, under **At your own risk**.
+For Chess.com only. This reviews a game as soon as it ends, bots included, without waiting for Chess.com to list it. It is **off** until you turn it on in Settings, under **At your own risk**.
 
 > [!WARNING]
 > It presses Share on the Chess.com page for you and copies the finished game. [Chess.com's user agreement](https://www.chess.com/legal/user-agreement) bans automated tools that copy from its site, so Chess.com could limit or close your account. You use it at your own risk.
@@ -89,13 +90,13 @@ Once it is on, press **Analyse** after a game, or switch on **Analyse automatica
 
 ## Good to know
 
-- **Finished games only.** It gives no help during play, and pauses while you have a Daily game running. It can't see a live game in another tab, so finish that first.
-- **Public games by default.** Games come from Chess.com's published data. Unless you turn on [Import from the page](#import-from-the-page), it never clicks on or copies from the page. It only notices that the end-of-game pop-up has appeared.
+- **Finished games only.** It gives no help during play, and pauses while you have a Chess.com Daily game or any Lichess game running. It can't see a live Chess.com game in another tab, so finish that first.
+- **Public games by default.** Games come from the public data of Chess.com and Lichess. Unless you turn on [Import from the page](#import-from-the-page), it never clicks on or copies from the page. It only notices that the end-of-game pop-up has appeared.
 - **Its own accuracy score.** It uses Lichess's published formula, so the number differs from Chess.com's.
 - **No AI, account or tracking.** The Stockfish engine runs on your computer. See [Privacy](PRIVACY.md).
 
 ## Credits
 
-Free software under the [GPLv3](LICENSE.txt). Built with Stockfish, chess.js, Lichess's opening names, Phosphor Icons and the Inter and Fraunces fonts: [full credits and licences](licences/THIRD-PARTY.txt).
+Free software under the [GPLv3](LICENSE.txt). Built with Stockfish, chess.js, Lichess's puzzles and opening names, Phosphor Icons and the Inter and Fraunces fonts: [full credits and licences](licences/THIRD-PARTY.txt).
 
-Compatible with Chess.com. Not affiliated with or endorsed by Chess.com.
+Works with Chess.com and Lichess. Not affiliated with or endorsed by either.
