@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Retrospect",
-  "version": "1.77",
+  "version": "1.84",
   "description": "Look back at your game, in pictures. Works with Chess.com and Lichess. Not affiliated with or endorsed by either.",
   "minimum_chrome_version": "116",
   "permissions": [

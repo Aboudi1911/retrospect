@@ -1,6 +1,6 @@
 # Showcase
 
-Photos of Retrospect in the Earthy Green theme, taken on 1 January 2027 from extension version 1.77 and the live website. The players are made up, and their games are famous old ones.
+Photos of Retrospect in the Earthy Green theme, taken on 1 January 2027 from extension version 1.84 and the live website. The players are made up, and their games are famous old ones.
 
 ## The extension on a computer
 

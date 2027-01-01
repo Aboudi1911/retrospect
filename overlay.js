@@ -5,7 +5,10 @@ import * as L from './lib/lichess.js';
 import { explain } from './lib/captions.js';
 import { KINDS, gift, kindOf, isBad, label as sign } from './lib/kinds.js';
 import { say } from './lib/words.js';
+import { seen, pause } from './lib/cant.js';
+import { offer } from './lib/offer.js';
 import { icon } from './lib/icons.js';
+import { fitting } from './lib/fit.js';
 import { crisp, repaint, snap } from './lib/paint.js';
 import { THEMES } from './lib/themes.js';
 import { clockText } from './lib/times.js';
@@ -21,7 +24,7 @@ import { gameCard } from './lib/practice/cards.js';
 import * as scene from './scene.js';
 import { listen, sound, tone } from './lib/sound.js';
 import { between } from './lib/between.js';
-import { clip, gem } from './clip.js';
+import { clip, gem, clippable } from './clip.js';
 const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
 const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) k in n && k !== 'style' ? n[k] = v : n.setAttribute(k, v); n.append(...kids.flat().filter(k => k != null)); return n; };
 const svg = (tag, attrs = {}, ...kids) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); n.append(...kids); return n; };
@@ -66,6 +69,7 @@ function placed(now) {
   }
   if (size !== 'small' && was === 'small') { $('dot').hidden = !$('tab').classList.contains('ready'); if (replay) rerun(); else if (!R && !busy && !job) refresh(); }
 }
+fitting(document.body);
 let fit = () => {}, tell = () => {}, quiet = 0; // makes the small panel as tall as what is in it
 // The small panel eases to its new height when its contents change.
 const HOME = 640; // the small panel is at least this tall. A screen with a board says how tall it wants to be; it makes do with less on a low window.
@@ -150,7 +154,7 @@ $('open').addEventListener('pointerenter', () => unfoldTab(true));
 // The name can be tucked in again without the pointer being seen to leave, so any movement over the knight counts too.
 $('open').addEventListener('pointermove', e => { if (!e.buttons && !$('tab').classList.contains('out')) unfoldTab(true); }); $('open').addEventListener('pointerleave', () => unfoldTab(false));
 // The knight in the header opens Retrospect as a page of its own, with the game you are looking at.
-$('site').onclick = async () => { if (alone) return; if (R) await chrome.storage.local.set({ handoff: { pgn: R.pgn, me: R.me } }); await chrome.storage.local.set({ site }); chrome.tabs.create({ url: chrome.runtime.getURL('overlay.html') + (R ? '#open' : '') }); };
+$('site').onclick = () => chrome.tabs.create({ url: 'https://aboudirazzo.uk/retrospect/' }); // the knight and the name are one button. Nothing about you or the game goes along
 // Whether the panel slides out by itself when a game ends or a review is ready. On unless switched off.
 const opensItself = async () => (await chrome.storage.local.get('autoOpen')).autoOpen !== false;
 addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('settings').hidden) $('done').click(); else if (!alone) move('small').then(() => $('open').focus({ preventScroll: true })); }); // the keyboard goes on from where it was
@@ -287,7 +291,7 @@ async function review(pgn, me, p, from) { await book();
       if (!positions) { busy = false; return; }
       const old = Object.entries(await chrome.storage.local.get(null)).filter(([k]) => k.startsWith('look:')).sort((a, b) => a[1].at - b[1].at);
       if (old.length > 59) await chrome.storage.local.remove(old.slice(0, old.length - 59).map(o => o[0]));
-      await chrome.storage.local.set({ [key]: { positions, reading: C.READING, at: Date.now() } });
+      await chrome.storage.local.set({ site, [key]: { positions, reading: C.READING, at: Date.now() } });
       if (size !== 'small') await now.end(); if (mineNow.over) { busy = false; return; } // the board plays the last moves first
     }
     R = { ...judged(listing(pgn, me, game), game, positions), pgn, full: game.moves.map((m, i) => new Chess(game.fens[i]).move(m.san)) }; store.ready.then(() => { const mark = R?.precision[R.me]; if (mark != null) store.keep('done:', R.g.key, { score: Math.round(mark), at: Date.now() }, 200); learn(R); }).catch(e => console.warn(e)); // for Practice
@@ -427,12 +431,12 @@ function overview() {
 }
 // The game as a picture and a link, to send to a friend. The whole game is in the link, and the website opens it.
 const sendGame = async b => { b.disabled = true; try { const [{ gamePicture, send }, { pack }] = await Promise.all([import('./lib/practice/card.js'), import('./lib/link.js')]), t = pack(R, /lichess/i.test(`${R.g.key} ${R.game.tags.Site}`) ? 'lichess' : /chess\.com/i.test(`${R.g.key} ${R.game.tags.Site}`) ? 'chess' : null), how = await send(await gamePicture(R), 'Retrospect', 'my-game', t && `https://aboudirazzo.uk/retrospect/#game=${t}`); b.textContent = /copied/.test(how) ? 'Picture saved, link copied' : 'Picture saved'; } catch { b.textContent = 'That did not work'; } finally { b.disabled = false; } };
-const pictured = () => { const b = btn('Share', () => { const i = gem(R); i < 0 ? sendGame(b) : choices(b, i); }, 'plain'); return b; };
+const pictured = () => { const b = btn('Share', () => { const all = [gem(R), gem(R, R.me === 'w' ? 'b' : 'w')].filter(i => i >= 0); all.length ? choices(b, all) : sendGame(b); }, 'plain'); return b; };
 // With a move worth showing, Share first asks: a video of it, or the picture.
-function choices(b, i) {
+function choices(b, all) {
   const had = document.querySelector('.choices'); if (had) return had.shut();
   const one = (name, text, small, act) => btn([icon(name), el('span', {}, text, el('small', { textContent: small }))], () => { box.shut(); act(); }), home = b.closest('.two');
-  const box = el('div', { className: 'choices', role: 'menu' }, one('film', R.kinds[i] === 'brilliant' ? 'Clip of your brilliant move' : R.game.moves[i].san.includes('#') ? 'Clip of your checkmate' : 'Clip of your best move', 'A short video', () => filming(i)), one('share', 'Picture and link', 'Your friend sees the whole game', () => sendGame(b)));
+  const box = el('div', { className: 'choices', role: 'menu' }, ...all.map(i => one('film', `Clip of ${R.game.moves[i].color === R.me ? 'your' : 'their'} ${R.kinds[i] === 'brilliant' ? 'brilliant move' : R.game.moves[i].san.includes('#') ? 'checkmate' : 'best move'}`, 'A short video', () => filming(i))), one('share', 'Picture and link', 'Your friend sees the whole game', () => sendGame(b)));
   const away = e => { if (!box.isConnected) return box.shut(); if (e.type === 'keydown' ? e.key !== 'Escape' : box.contains(e.target) || b.contains(e.target)) return; if (e.type === 'keydown') { e.stopImmediatePropagation(); b.focus(); } box.shut(); }; // Esc shuts only this, not the panel
   for (const c of box.children) c.setAttribute('role', 'menuitem'); b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'true');
   box.shut = () => { removeEventListener('pointerdown', away, true); removeEventListener('keydown', away, true); box.remove(); b.setAttribute('aria-expanded', 'false'); };
@@ -487,11 +491,11 @@ function score(s) {
 const brieflyScored = s => { const up = flip() ? -1 : 1; return s.over ? (s.over === 'mate' ? (s.mate * up > 0 ? 'Won' : 'Lost') : 'Draw') : s.mate !== undefined ? `${s.mate * up > 0 ? '' : '−'}M${Math.abs(s.mate)}` : score(s); };
 // A bar of who is winning, beside the board, your share at the bottom. The stripe is what this move gained or lost you.
 function evaluation() {
-  const was = el('i', { className: 'was' }), diff = el('i'), box = el('div', { className: 'eval', role: 'img', title: 'Who is winning, by Stockfish. Your share is at the bottom.' }, was, diff);
+  const box = el('div', { className: 'eval', role: 'img', title: 'Who is winning, by Stockfish. Your share is at the bottom.' });
   box.score = el('em', { className: 'score', title: 'By Stockfish. + is good for you.' });
   box.set = (a, b) => {
     const from = mine(a) * 100, to = mine(b) * 100, low = Math.min(from, to), up = to > from;
-    was.style.height = low + '%'; diff.style.bottom = low + '%'; diff.style.height = Math.abs(from - to) + '%'; diff.className = 'diff ' + (up ? 'up' : 'down'); put(box.score, brieflyScored(b));
+    box.style.setProperty('--lo', low + '%'); box.style.setProperty('--hi', Math.max(from, to) + '%'); box.className = 'eval ' + (up ? 'up' : 'down'); put(box.score, brieflyScored(b));
     box.setAttribute('aria-label', `Stockfish evaluation, plus is good for you: ${score(a) === score(b) ? '' : `${score(a)}, then `}${score(b)}`);
   };
   return box;
@@ -523,18 +527,18 @@ function go(p, still, back) {
   toResults(); view.p = p; view.better = null; view.done = false; scene.at(p); ahead(p); view.g.set(p); view.b.prev.disabled = p === 0; view.b.next.disabled = p === n; view.moves.set(p, !still && !flowing); actions(p);
   const undo = !still && from === p + 1 ? R.full[p] : null;
   if (!p) { view.big.set(board(R.game.fens[0], { flip: flip(), label: 'Starting position' }), 0, undo && gliding(undo, {}, true)); swap(view.title, ...heading(null, 'The start', 'Starting position', exploreFrom(0))); view.level.set(R.positions[0][0], R.positions[0][0]); return; }
-  const i = p - 1, m = R.full[i], k = R.kinds[i], K = KINDS[k], f = flip(), own = m.color === R.me, ink = isBad(k) ? K.arrow : LAST, marks = { [m.from]: ink, [m.to]: ink };
-  view.big.set(board(m.after, { flip: f, marks, badge: [m.to, k], label: `${say(m)}. ${K.name}` }), p, still || from === p ? null : undo ? gliding(undo, marks, true) : gliding(m, marks));
-  swap(view.title, ...heading(k, `Move ${m.before.split(' ')[5]}  ·  ${own ? 'You' : 'Opponent'}${spent(i) ? `  ·  ${spent(i)}` : ''}`, say(m), isBad(k) ? explain(R.game, R.positions, i, R.me).you : own && gift(k, m) ? el('span', {}, gift(k, m), '  ·  ', exploreFrom(p)) : exploreFrom(p)));
+  const i = p - 1, m = R.full[i], k = R.kinds[i], K = KINDS[k], f = flip(), own = m.color === R.me, ink = isBad(k) ? K.arrow : LAST, marks = { [m.from]: ink, [m.to]: ink }, clever = isBad(k) || k === 'book' ? null : seen(m, R.me), note = own && gift(k, m) || clever?.text; // arrows only where there is an idea to see
+  view.big.set(board(m.after, { flip: f, marks: { ...marks, ...clever?.marks }, arrows: clever?.arrows, badge: [m.to, k], label: `${say(m)}. ${K.name}` }), p, still || from === p ? null : undo ? gliding(undo, marks, true) : gliding(m, marks));
+  swap(view.title, ...heading(k, `Move ${m.before.split(' ')[5]}  ·  ${own ? 'You' : 'Opponent'}${spent(i) ? `  ·  ${spent(i)}` : ''}`, say(m), isBad(k) ? explain(R.game, R.positions, i, R.me).you : note ? el('span', {}, note, '  ·  ', exploreFrom(p)) : exploreFrom(p)));
   view.level.set(R.positions[i][0], R.positions[p][0]);
 }
 // A quiet way in to trying moves of your own.
 function exploreFrom(p) { return new Chess(R.game.fens[p]).isGameOver() ? null : btn('Explore', () => playOn(p, 'explore'), 'link', 'Explore: try your own moves from here'); }
 // Three buttons about the move, always in the same place. Those with nothing to show are greyed out.
 function actions(p, on) {
-  const i = p - 1, bad = p > 0 && isBad(R.kinds[i]), x = bad || on ? explain(R.game, R.positions, i, R.me) : null, second = on && on === 'second', near = on ? secondLine(i) : [], long = on && (second ? near.length > 1 : x.ideal.length > 1 || x.idealMate > 1);
-  const why = on ? btn('What follows', () => flow(size, () => second ? watch(i, true, near, 'After the second choice') : watch(i, true))) : x?.missed ? btn('Watch the mate', () => flow(size, () => watch(i, true))) : btn('Watch why', () => flow(size, () => watch(i))), best = btn([icon('star'), 'Best move'], () => view.better && !second ? go(view.p) : better(), 'best'), can = bad && x.best && R.full[i].color === R.me, own = near.length ? btn('Second choice', () => second ? go(view.p) : better(true)) : p === R.game.moves.length && !can && !on && train.moments(R.g) ? btn([icon('arrow-clockwise'), 'Play it again'], () => playOn(p, 'replay'), '', 'Play this game again for a better score') : can || on || !p || p >= R.game.moves.length ? btn('Try it', () => flow(size, () => attempt(i)), 'go') : btn([icon('play'), 'Play on'], () => playOn(p), '', 'Play on from here, against the computer or a friend');
-  why.disabled = on ? !long : !bad; best.disabled = !p || !C.betterThan(R.game, R.positions, i); best.setAttribute('aria-pressed', !!on && !second); if (near.length) own.setAttribute('aria-pressed', second); own.disabled = !can && own.textContent === 'Try it'; swap(view.acts, why, best, own);
+  const i = p - 1, bad = p > 0 && isBad(R.kinds[i]), fine = p > 0 && /brilliant|great/.test(R.kinds[i]), x = bad || on ? explain(R.game, R.positions, i, R.me) : null, second = on && on === 'second', near = on ? secondLine(i) : [], long = on && (second ? near.length > 1 : x.ideal.length > 1 || x.idealMate > 1);
+  const why = on ? btn('What follows', () => flow(size, () => second ? watch(i, true, near, 'After the second choice') : watch(i, true))) : x?.missed ? btn('Watch the mate', () => flow(size, () => watch(i, true))) : btn('Watch why', () => fine ? works(i, why) : flow(size, () => watch(i))), best = btn([icon('star'), 'Best move'], () => view.better && !second ? go(view.p) : better(), 'best'), can = bad && x.best && R.full[i].color === R.me, own = near.length ? btn('Second choice', () => second ? go(view.p) : better(true)) : p === R.game.moves.length && !can && !on && train.moments(R.g) ? btn([icon('arrow-clockwise'), 'Play it again'], () => playOn(p, 'replay'), '', 'Play this game again for a better score') : can || on || !p || p >= R.game.moves.length ? btn('Try it', () => flow(size, () => attempt(i)), 'go') : btn([icon('play'), 'Play on'], () => playOn(p), '', 'Play on from here, against the computer or a friend');
+  why.disabled = on ? !long : !bad && !fine; best.disabled = !p || !C.betterThan(R.game, R.positions, i); best.setAttribute('aria-pressed', !!on && !second); if (near.length) own.setAttribute('aria-pressed', second); own.disabled = !can && own.textContent === 'Try it'; const film = p && !on && clippable(R, i) ? btn([icon('film'), 'Share clip'], () => filming(i), '', 'Share a short video of this move') : null; swap(view.acts, why, film && best.disabled ? film : best, film && !best.disabled ? film : own); // on a move worth showing, it takes the place of a button with less to do
 }
 // From here against the computer. Back returns to the same move.
 async function playOn(p, what = 'play') { clearInterval(player); const now = R, mineNow = ++turn, again = () => { R = now; playOn(p, what); }; if (!await free(await savedName(), mineNow, again)) return; view = null; progress(); flow(size, () => train(what, what === 'replay' ? now.g : what === 'drill' ? 'game:' + now.g.key : { fen: now.game.fens[p], me: now.me, key: 'review', s: now.positions[p][0] }, () => flow(size, () => { R = now; go(p); }))); }
@@ -578,6 +582,11 @@ addEventListener('keydown', e => {
   const to = { ArrowLeft: view.p - 1, ArrowRight: view.p + 1, Home: 0, End: R.game.moves.length }[e.key]; if (to !== undefined) { e.preventDefault(); go(to, e.repeat); }
 });
 // Plays out what the move led to, or with `ideal` what the best play would have been.
+// Why a brilliant or great move works. The engine is asked what happens when the piece is taken.
+async function works(i, b) {
+  const now = turn, here = view; b.disabled = true;
+  try { const e = await getEngine(), o = await offer(R.full[i], R.positions[i + 1][0], R.me, async f => (await e.search(f, 15, 1, 900))[0]); if (turn === now && view === here && view.p === i + 1 && !view.better) flow(size, () => watch(i, true, o.line, o.text)); } catch { b.disabled = false; }
+}
 async function complete(line, mate) { // the engine sometimes stops short of the checkmate it has found, so it is asked to go on from there
   line = [...line]; const most = 2 * mate; let e;
   while (line.length < most && !line.at(-1).san.includes('#')) { e ??= await getEngine(); const s = (await e.search(line.at(-1).after, 18, 1, 1500))[0], more = s ? C.sanLine(line.at(-1).after, s.pv, most - line.length) : []; if (!more.length) break; line.push(...more); }
@@ -585,15 +594,15 @@ async function complete(line, mate) { // the engine sometimes stops short of the
 }
 function watch(i, ideal, whole, says) {
   clearInterval(player); view = null; toResults(); scene.at(i + 1);
-  const x = explain(R.game, R.positions, i, R.me), mate = ideal ? x.idealMate : x.mated, line = whole || (ideal ? x.ideal : mate ? x.whole : x.line), title = says || (ideal ? x.better : x.you), me = R.me, foe = me === 'w' ? 'b' : 'w', mineMove = R.game.moves[i].color === me, big = stage(), now = el('div', { className: 'said' }); let at = 0;
-  const pic = (m, letters) => board(m.after, { flip: flip(), letters, marks: { [m.from]: m.color === me ? BEST : LAST, [m.to]: m.color === me ? BEST : LAST }, arrows: letters ? [] : [[m.from, m.to, m.color === me ? BEST : DARK]], label: say(m) });
+  const x = explain(R.game, R.positions, i, R.me), mate = ideal ? x.idealMate : x.mated, line = whole || (ideal ? x.ideal : mate ? x.whole : x.line), title = says || (ideal ? x.better : x.you), me = R.me, foe = me === 'w' ? 'b' : 'w', mineMove = R.game.moves[i].color === me, big = stage(), now = el('div', { className: 'said' }), head = el('h1', { textContent: title }); let at = 0;
+  const pic = (m, letters) => { const why = letters && seen(m, me); return board(m.after, { flip: flip(), letters, marks: { [m.from]: m.color === me ? BEST : LAST, [m.to]: m.color === me ? BEST : LAST, ...why?.marks }, arrows: letters ? why?.arrows || [] : [[m.from, m.to, m.color === me ? BEST : DARK]], label: say(m) }); };
   const frames = line.map((m, k) => { const b = el('button', { onclick: () => { clearInterval(player); set(k); } }, pic(m, false), el('em', { textContent: k + 1 })); b.setAttribute('aria-label', `Step ${k + 1}: ${say(m)}`); return b; });
   const prev = btn(icon('caret-left'), () => step(-1), 'sq', 'Step back'), next = btn(icon('caret-right'), () => step(1), 'sq', 'Step forward');
-  const set = k => { at = Math.max(0, Math.min(line.length - 1, k)); prev.disabled = !at; next.disabled = at === line.length - 1; const m = line[at], ink = m.color === me ? BEST : LAST; big.set(pic(m, true), null, gliding(m, { [m.from]: ink, [m.to]: ink })); put(now, `${line[at].color === me ? 'You' : 'Them'}: ${say(line[at])}`); now.style.color = line[at].color === me ? 'var(--won)' : 'var(--ink)'; frames.forEach((b, j) => j === at ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')); const row = frames[at].parentNode; row?.scrollTo?.({ left: frames[at].offsetLeft - row.clientWidth / 2 + 38, behavior: 'smooth' }); };
-  const run = () => { clearInterval(player); set(0); player = setInterval(() => { if (at >= line.length - 1) clearInterval(player); else set(at + 1); }, 1700); };
+  const set = k => { at = Math.max(0, Math.min(line.length - 1, k)); prev.disabled = !at; next.disabled = at === line.length - 1; const m = line[at], ink = m.color === me ? BEST : LAST; big.set(pic(m, true), null, gliding(m, { [m.from]: ink, [m.to]: ink })); put(now, `${line[at].color === me ? 'You' : 'Them'}: ${say(line[at])}`); now.style.color = line[at].color === me ? 'var(--won)' : 'var(--ink)'; head.textContent = seen(m, me)?.text || title; frames.forEach((b, j) => j === at ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')); const row = frames[at].parentNode; row?.scrollTo?.({ left: frames[at].offsetLeft - row.clientWidth / 2 + 38, behavior: 'smooth' }); };
+  const on = () => { if (at < line.length - 1) player = setTimeout(() => { set(at + 1); on(); }, pause(line[at], me, 1700)); }, run = () => { clearInterval(player); set(0); on(); };
   const tally = (name, list, c) => el('div', { className: 'tally', role: 'img', 'aria-label': `${name}: ${list.map(p => WORD[p]).join(', ') || 'nothing'}` }, name, el('div', {}, list.length ? list.map(p => man(c + p)) : '–'));
   const step = d => { clearInterval(player); set(at + d); };
-  show(screen('play', 0, big, [el('h1', { textContent: title }), now, el('div', { className: 'frames' }, frames), el('div', { className: 'row' }, prev, btn('Replay', run, 'go'), next), x.settled && !ideal && !mate ? el('div', { className: 'row' }, tally('You take', mineMove ? x.took : x.lost, foe), tally('You lose', mineMove ? x.lost : x.took, me)) : null, btn('Done', () => moment(i))], 'play'));
+  show(screen('play', 0, big, [head, now, el('div', { className: 'frames' }, frames), el('div', { className: 'row' }, prev, btn('Replay', run, 'go'), next), x.settled && !ideal && !mate ? el('div', { className: 'row' }, tally('You take', mineMove ? x.took : x.lost, foe), tally('You lose', mineMove ? x.lost : x.took, me)) : null, btn('Done', () => moment(i))], 'play'));
   matchMedia('(prefers-reduced-motion: reduce)').matches ? set(0) : run();
   if (mate && !whole && !line.at(-1).san.includes('#')) complete(line, mate).then(all => { if (all.length > line.length && big.isConnected) watch(i, ideal, all); }).catch(() => {});
 }
@@ -783,6 +792,5 @@ async function find(name, user) {
     }
   } catch (e) { if (turn === mineNow) note('That did not work', e.message, btn('Try again', again, 'go')); }
 }
-allowed.then(() => fetch('pieces.svg')).then(r => r.text()).then(t => { $('dot').append(icon('check-fat')); $('sprite').append(document.importNode(new DOMParser().parseFromString(t, 'image/svg+xml').documentElement, true)); scene.make(t); document.querySelectorAll('.logo').forEach(l => l.replaceWith(crisp(svg('svg', { viewBox: '0 0 40 40', class: 'logo', 'aria-hidden': 'true' }, svg('use', { href: '#ln' }))))); if (alone && location.hash === '#open') handOver(); else if (alone || now) start(); if (!alone) move('where'); });
+allowed.then(() => fetch('pieces.svg')).then(r => r.text()).then(t => { $('dot').append(icon('check-fat')); $('sprite').append(document.importNode(new DOMParser().parseFromString(t, 'image/svg+xml').documentElement, true)); scene.make(t); document.querySelectorAll('.logo').forEach(l => l.replaceWith(crisp(svg('svg', { viewBox: '0 0 40 40', class: 'logo', 'aria-hidden': 'true' }, svg('use', { href: '#ln' }))))); if (alone || now) start(); if (!alone) move('where'); });
 // The game the panel was showing when its knight was pressed.
-async function handOver() { const { handoff } = await chrome.storage.local.get('handoff'); if (!handoff) return start(); await chrome.storage.local.remove('handoff'); refresh = start; look(handoff.pgn, handoff.me); }
