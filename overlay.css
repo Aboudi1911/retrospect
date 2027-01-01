@@ -35,7 +35,8 @@ header #site{flex:0 1 auto;min-width:32px;min-height:0;margin-right:auto;padding
 .peek .mid{margin-block:auto}.peek main:has(>.mid){align-content:center}
 /* Edges to drag. The right side stays on the edge of the screen. */
 .edge{position:absolute;z-index:2;touch-action:none;--x:calc(100% - var(--w,492px) + 52px);--y:calc(50% - var(--h,640px)/2)}.left.edge{left:var(--x);top:var(--y);bottom:calc(var(--y) + 24px);width:11px;cursor:ew-resize}.bottom.edge{left:calc(var(--x) + 24px);right:0;bottom:var(--y);height:11px;cursor:ns-resize}.corner{left:var(--x);bottom:var(--y);width:26px;height:26px;border-bottom-left-radius:18px;cursor:nesw-resize;background:linear-gradient(45deg,transparent 9px,color-mix(in srgb,var(--soft) 60%,transparent) 9px 11px,transparent 11px 14px,color-mix(in srgb,var(--soft) 60%,transparent) 14px 16px,transparent 16px)}
-.left.edge:hover,.bottom.edge:hover{background:color-mix(in srgb,var(--alert) 50%,transparent)}
+/* The edges show a short handle, never a strip: a strip cuts across the panel's rounded corners. */
+.left.edge::after,.bottom.edge::after{content:"";position:absolute;border-radius:2px;background:var(--alert);opacity:0;transition:opacity .15s}.left.edge::after{left:3px;top:calc(50% - 16px);width:4px;height:56px}.bottom.edge::after{bottom:3px;left:calc(50% - 40px);width:56px;height:4px}.left.edge:hover::after,.bottom.edge:hover::after{opacity:1}
 
 /* ---------- The header: buttons keep their size and never overlap ---------- */
 header{flex:none;display:flex;align-items:center;gap:4px;padding:6px 8px 4px 16px;font-size:18px}header #site b{min-width:0;font:700 19px/1.2 Fraunces,Georgia,serif;letter-spacing:.01em;padding:3px 0 3px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -73,7 +74,9 @@ button{transition:scale .15s var(--ease),background-color .2s,border-color .2s,c
 
 /* ---------- Screens with a board: a green part (.b) with the board, and a light part (.side) with everything else ---------- */
 /* In a narrow panel the green is a band at the top, --band tall. In a wide one it is everything left of the light column, --side wide. --board is the flat board. */
-#field{display:none;position:absolute;left:0;top:0;width:100%;height:var(--band);background:var(--scene);border-radius:0 0 22px 22px}body[data-scene]:not(.settings) #field{display:block}
+#field{display:none;position:absolute;left:0;top:0;width:100%;height:var(--band);background:var(--scene);border-radius:var(--corner) 0 22px 22px}
+/* The left corners repeat the panel's own, because while screens change the green is drawn by itself, outside the panel. */
+body{--corner:17px}body.alone{--corner:0px}body[data-scene]:not(.settings) #field{display:block}
 #scene{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}.settings #scene{display:none}.unseen{visibility:hidden}
 [data-scene] #app{position:absolute;inset:0;padding:0;overflow:hidden auto;display:block;scrollbar-width:none}
 #field,#app{--band:clamp(190px,36cqh,330px);--strip:30px;--board:min(100cqw - 70px,100cqh - 424px)}[data-scene=ready] :is(#field,#app){--band:clamp(190px,42cqh,340px)}[data-scene=working] :is(#field,#app){--band:61.3cqh}[data-scene=review] :is(#field,#app){--band:calc(var(--board) + 124px)}
@@ -122,7 +125,7 @@ button{transition:scale .15s var(--ease),background-color .2s,border-color .2s,c
 /* ---------- Wide panels: the green with the board on the left, the light column on the right ---------- */
 @container panel (min-width:861px){
   #field,#app{--side:clamp(340px,36cqw,426px)}[data-scene] :is(#field,#app){--board:min(100cqh - 158px,100cqw - var(--side) - 88px)}
-  body[data-scene] #field{width:calc(100% - var(--side));height:100%;border-radius:0 26px 26px 0}
+  body[data-scene] #field{width:calc(100% - var(--side));height:100%;border-radius:var(--corner) 26px 26px var(--corner)}
   .two{grid-template:minmax(0,1fr)/minmax(0,1fr) var(--side)}.b{align-items:center;padding:42px 28px 0 0}.side{padding-top:14px}
   .b .hero{display:none}.sum .eval,.sum .col{display:block}.blank .slot.large{display:block}.side .hero{display:block}.side .hero h1{line-height:42px;padding-right:150px}.side .rings{padding:6px 24px 0}.side .rings canvas{width:104px}.eval{margin-top:0}
   .sum .numbers,.blank .numbers{--row:clamp(23px,4.1cqh,46px)}.sum .plot .graph{max-height:300px}.work{justify-content:center;gap:18px;padding:0}.live{flex:none;height:130px}.count h1{font-size:28px}

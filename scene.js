@@ -93,13 +93,13 @@ export const touch = () => { if (goal) wake(); else if (!held && spot()?.slot) a
 export const sleep = on => { asleep = on; if (on) { cancelAnimationFrame(raf); raf = 0; } else touch(); };
 new ResizeObserver(touch).observe(panel); addEventListener('resize', touch); calm.addEventListener('change', touch);
 
-// ---------- Turning it by hand: it follows the pointer, and a flick keeps it turning ----------
+// ---------- Turning it by hand: the near side of the board follows the pointer sideways, and a flick keeps it turning ----------
 function push(t, p) { spin.turn += t; const base = goal.c.pitch; spin.pitch = Math.max(16 - base, Math.min(82 - base, spin.pitch + p)); }
 const over = e => { if (!goal?.slot || e.target.closest('button,a,input,.side')) return false; const c = goal.c; return Math.abs(e.clientX - c.sx) < c.size * 5.8 && Math.abs(e.clientY - c.sy) < c.size * 4.6; };
 panel.addEventListener('pointerdown', e => { if (e.button || !over(e)) return; e.preventDefault(); hand = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp }; panel.setPointerCapture(e.pointerId); Object.assign(spin, { on: true, vt: 0, vp: 0 }); panel.style.cursor = 'grabbing'; wake(); });
 panel.addEventListener('pointermove', e => {
   if (!hand) { panel.style.cursor = over(e) ? 'grab' : ''; return; } if (e.pointerId !== hand.id) return;
-  const dx = (e.clientX - hand.x) * TURN, dy = (e.clientY - hand.y) * TILT, dt = Math.max(1, e.timeStamp - hand.t); push(dx, dy); spin.vt = lerp(spin.vt, dx / dt, .5); spin.vp = lerp(spin.vp, dy / dt, .5); hand = { id: hand.id, x: e.clientX, y: e.clientY, t: e.timeStamp }; wake();
+  const dx = (hand.x - e.clientX) * TURN, dy = (e.clientY - hand.y) * TILT, dt = Math.max(1, e.timeStamp - hand.t); push(dx, dy); spin.vt = lerp(spin.vt, dx / dt, .5); spin.vp = lerp(spin.vp, dy / dt, .5); hand = { id: hand.id, x: e.clientX, y: e.clientY, t: e.timeStamp }; wake();
 });
 function drop(e) { if (!hand || e && e.pointerId !== hand.id) return; if (!e || calm.matches || e.timeStamp - hand.t > 80) spin.vt = spin.vp = 0; spin.on = false; hand = null; panel.style.cursor = ''; }
 panel.addEventListener('pointerup', drop); panel.addEventListener('pointercancel', drop);
