@@ -72,11 +72,6 @@
   --inaccuracy: #f2bd1d; --inaccuracy-ink: #2b2200;
   --mistake: #d9600a; --mistake-ink: #fff;
   --blunder: #c62828; --blunder-ink: #fff;
-  /* How a game you play here ended: the ribbon, the glow behind the board and the square of the fallen king */
-  --end-win: #f5c542; --end-win-ink: #2b2200;
-  --end-resign: #cf6428; --end-resign-ink: #fff;
-  --end-mate: #b8446a; --end-mate-ink: #fff;
-  --end-draw: #3a7fc2; --end-draw-ink: #fff;
   --label-edge: #fffdf8;   /* around a symbol on the board */
   /* The arrow and squares of a move that went wrong. They have no edge, so they must stand out from both square colours. */
   --inaccuracy-arrow: #a87400; --mistake-arrow: #d9600a; --blunder-arrow: #c62828;
