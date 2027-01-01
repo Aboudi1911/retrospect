@@ -2,7 +2,7 @@
 <p align="center">Look back at your game, in pictures.<br>Free, private, and it runs entirely on your computer.</p>
 <p align="center"><a href="#install">Install</a> · <a href="#use-it">Use it</a> · <a href="#good-to-know">Good to know</a> · <a href="PRIVACY.md">Privacy</a></p>
 
-![A mistake shown on the board, with the better move beside it](docs/1-mistake.png)
+![A blunder shown on the board, with what it cost beside it](showcase/computer/2-mistake.png)
 
 ## Install
 
@@ -54,7 +54,20 @@ Then press **My mistakes**, or **From the start** to walk through every move.
 
 | | |
 | --- | --- |
-| ![Accuracy and move counts for both players](docs/2-overview.png) | ![The better move on the board](docs/3-better-move.png) |
+| ![Accuracy and move counts for both players](showcase/computer/1-results.png) | ![The better move on the board](showcase/computer/3-best-move.png) |
+| ![Practice, made from your own games](showcase/computer/4-practice.png) | ![The themes in Settings](showcase/computer/6-settings.png) |
+
+The photos show the newest version. The download is updated less often, so it can look different and have fewer features.
+
+### On your phone
+
+Nothing to install: open [aboudirazzo.uk/retrospect](https://aboudirazzo.uk/retrospect/).
+
+| | | | |
+| --- | --- | --- | --- |
+| ![The first screen, with your latest game](showcase/phone/1-home.png) | ![The results of a game](showcase/phone/3-results.png) | ![The better move on the board](showcase/phone/5-best-move.png) | ![How you play](showcase/phone/7-how-you-play.png) |
+
+More in the [showcase folder](showcase).
 
 ### Find a PGN
 
