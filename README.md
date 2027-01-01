@@ -1,5 +1,5 @@
 <h1 align="center"><img src="docs/banner.png" alt="Retrospect"></h1>
-<p align="center">See what went wrong in your finished chess games, in pictures.<br>Free, private, and it runs entirely on your computer.</p>
+<p align="center">Look back at your game, in pictures.<br>Free, private, and it runs entirely on your computer.</p>
 <p align="center"><a href="#install">Install</a> · <a href="#use-it">Use it</a> · <a href="#good-to-know">Good to know</a> · <a href="PRIVACY.md">Privacy</a></p>
 
 ![A mistake shown on the board, with the better move beside it](docs/1-mistake.png)

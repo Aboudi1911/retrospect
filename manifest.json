@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Retrospect",
   "version": "1.19",
-  "description": "Shows what went wrong in your finished chess games, in pictures. Compatible with Chess.com. Not affiliated with or endorsed by Chess.com.",
+  "description": "Look back at your game, in pictures. Compatible with Chess.com. Not affiliated with or endorsed by Chess.com.",
   "minimum_chrome_version": "116",
   "permissions": [
     "alarms",
