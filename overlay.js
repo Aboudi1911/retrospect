@@ -3,7 +3,7 @@ import * as C from './lib/core.js';
 import * as G from './lib/games.js';
 import * as L from './lib/lichess.js';
 import { explain } from './lib/captions.js';
-import { KINDS, kindOf, isBad, label as sign } from './lib/kinds.js';
+import { KINDS, gift, kindOf, isBad, label as sign } from './lib/kinds.js';
 import { say } from './lib/words.js';
 import { icon } from './lib/icons.js';
 import { crisp, repaint, snap } from './lib/paint.js';
@@ -283,7 +283,7 @@ async function review(pgn, me, p, from) { await book();
     if (!positions) {
       const mineNow = working(), now = follows(mineNow, game, me); if (size !== 'small' && !flowing && !moving) { scene.hold(); scene.aim(); }
       const e = await getEngine();
-      positions = await C.analyse(game, e, C.DEPTHS.standard, (i, n, again, p) => { if (mineNow.over) return; if (again) mineNow.check(i, n); else { now.seen.push(p); now.reach(i - 1); progress(i / n); } }, () => mineNow.over);
+      positions = await C.analyse(game, e, (i, n, again, p) => { if (mineNow.over) return; if (again) mineNow.check(i, n); else { now.seen.push(p); now.reach(i - 1); progress(i / n); } }, () => mineNow.over);
       if (!positions) { busy = false; return; }
       const old = Object.entries(await chrome.storage.local.get(null)).filter(([k]) => k.startsWith('look:')).sort((a, b) => a[1].at - b[1].at);
       if (old.length > 59) await chrome.storage.local.remove(old.slice(0, old.length - 59).map(o => o[0]));
@@ -525,7 +525,7 @@ function go(p, still, back) {
   if (!p) { view.big.set(board(R.game.fens[0], { flip: flip(), label: 'Starting position' }), 0, undo && gliding(undo, {}, true)); swap(view.title, ...heading(null, 'The start', 'Starting position', exploreFrom(0))); view.level.set(R.positions[0][0], R.positions[0][0]); return; }
   const i = p - 1, m = R.full[i], k = R.kinds[i], K = KINDS[k], f = flip(), own = m.color === R.me, ink = isBad(k) ? K.arrow : LAST, marks = { [m.from]: ink, [m.to]: ink };
   view.big.set(board(m.after, { flip: f, marks, badge: [m.to, k], label: `${say(m)}. ${K.name}` }), p, still || from === p ? null : undo ? gliding(undo, marks, true) : gliding(m, marks));
-  swap(view.title, ...heading(k, `Move ${m.before.split(' ')[5]}  ·  ${own ? 'You' : 'Opponent'}${spent(i) ? `  ·  ${spent(i)}` : ''}`, say(m), isBad(k) ? explain(R.game, R.positions, i, R.me).you : exploreFrom(p)));
+  swap(view.title, ...heading(k, `Move ${m.before.split(' ')[5]}  ·  ${own ? 'You' : 'Opponent'}${spent(i) ? `  ·  ${spent(i)}` : ''}`, say(m), isBad(k) ? explain(R.game, R.positions, i, R.me).you : own && gift(k, m) ? el('span', {}, gift(k, m), '  ·  ', exploreFrom(p)) : exploreFrom(p)));
   view.level.set(R.positions[i][0], R.positions[p][0]);
 }
 // A quiet way in to trying moves of your own.

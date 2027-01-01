@@ -4,9 +4,9 @@ Works with Chess.com and Lichess. Not affiliated with or endorsed by either.
 
 Parts made by others:
 
-Stockfish 18 lite, single-threaded, by the Stockfish developers and Nathan Rugg. GPLv3.
-  Unmodified files from the npm package stockfish 18.0.8.
-  Source code: https://github.com/nmrugg/stockfish.js/tree/93c994592dcf3b4b21052ab925e9b534df9c0918 and https://github.com/official-stockfish/Stockfish
+Stockfish 19 lite, single-threaded, by the Stockfish developers and Nathan Rugg. GPLv3.
+  Unmodified files from the npm package stockfish 19.0.2.
+  Source code: https://github.com/nmrugg/stockfish.js/tree/6ab3d63f7fe06d609b113f1caff2eac039542843 and https://github.com/official-stockfish/Stockfish
 chess.js 1.4.0 by Jeff Hlywa. BSD-2-Clause, see chess-js.txt.
 Opening names from lichess-org/chess-openings. CC0, see chess-openings.txt.
 Puzzles, and the games in Guess the rating, from the Lichess open database (https://database.lichess.org). CC0.
