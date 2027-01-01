@@ -12,13 +12,13 @@ const shown = n => n && n.getBoundingClientRect().width > 0 && n;
 let sprite = null, draw = null, game = null, goal = null, from = null, last = null, began = 0, since = 0, long = 0, raf = 0, stamp = 0, held = false, asleep = false, following = null, hand = null, size = '';
 const spin = { turn: 0, pitch: 0, vt: 0, vp: 0, on: false };
 
-// Where every piece is after each move. A piece keeps its place in the list for the whole game, so it can glide between any two moves.
+// Where every piece is after each move, worked out from the squares alone, because not every list of moves says which ones are castling, en passant or a promotion. A piece keeps its place in the list for the whole game, so it can glide between any two moves.
 export function places(moves, start) {
   const men = new Chess(start).board().flat().filter(Boolean).map(p => ({ id: p.type, w: +(p.color === 'w'), ...spotOf(p.square), on: true })), snap = () => men.map(m => [m.x, m.y, 0, +m.on, m.id]), find = (x, y) => men.find(m => m.on && m.x === x && m.y === y), all = [snap()];
   for (const m of moves) {
-    const a = spotOf(m.from), b = spotOf(m.to), p = find(a.x, a.y), hit = find(b.x, b.y) || (/e/.test(m.flags) ? find(b.x, a.y) : null); if (hit) hit.on = false;
-    if (/[kq]/.test(m.flags)) { const short = /k/.test(m.flags), r = find(short ? 7 : 0, a.y); if (r) r.x = short ? 5 : 3; }
-    if (p) { Object.assign(p, b); if (m.promotion) p.id = m.promotion; } all.push(snap());
+    const a = spotOf(m.from), b = spotOf(m.to), p = find(a.x, a.y), hit = find(b.x, b.y) || (p?.id === 'p' && a.x !== b.x ? find(b.x, a.y) : null); if (hit) hit.on = false;
+    if (p?.id === 'k' && Math.abs(b.x - a.x) === 2) { const short = b.x > a.x, r = find(short ? 7 : 0, a.y); if (r) r.x = short ? 5 : 3; }
+    if (p) { Object.assign(p, b); const up = m.promotion || m.uci?.[4]; if (up) p.id = up; } all.push(snap());
   }
   return { all, white: men.map(m => m.w) };
 }
