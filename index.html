@@ -2,38 +2,137 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Aboudi Razzouk</title>
+<title>Aboudi Razzouk, Computer Science student</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Aboudi Razzouk, developer. This site is under construction.">
-<meta property="og:title" content="Aboudi Razzouk"><meta property="og:description" content="Developer. This site is under construction.">
+<meta name="description" content="Aboudi Razzouk is a second-year Computer Science student at the University of Edinburgh, looking for a tech internship or spring week.">
+<link rel="canonical" href="https://aboudirazzo.uk/">
+<meta property="og:title" content="Aboudi Razzouk"><meta property="og:description" content="Computer Science student at the University of Edinburgh. See my projects."><meta property="og:url" content="https://aboudirazzo.uk/"><meta property="og:type" content="website"><meta property="og:image" content="https://raw.githubusercontent.com/Aboudi1911/retrospect/website/share.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#f6f5f1">
 <link rel="icon" href="icon.svg">
+<link rel="preload" href="font.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face{font-family:Bricolage;src:url(font.woff2) format("woff2");font-weight:200 800;font-display:swap}
 *{box-sizing:border-box;margin:0}
-body{min-height:100vh;min-height:100dvh;background:#f6f5f1;color:#1b1d22;font:17px/1.4 Bricolage,system-ui,sans-serif;display:flex;flex-direction:column;justify-content:space-between;gap:36px;padding:max(28px,env(safe-area-inset-top)) clamp(20px,6vw,72px) max(24px,env(safe-area-inset-bottom));max-width:1180px;margin:0 auto}
-h1{font-weight:800;letter-spacing:-.045em;line-height:.9;font-size:clamp(68px,21.5vw,190px)}
-h1 span{display:block}
-/* The surname is still a dashed outline: not built yet. */
-svg{display:block;width:100%;height:1.02em;overflow:visible}svg text{font:800 1em Bricolage,system-ui,sans-serif;letter-spacing:-.045em;fill:none;stroke:#1b1d22;stroke-width:.014em;stroke-dasharray:.055em .04em;stroke-linecap:round}
-.note{margin-top:22px;font-size:clamp(18px,2.2vw,22px);color:#565a63}
-.note b{display:block;font-weight:650;color:#1b1d22}
-.work{position:relative;display:block;overflow:hidden;border-radius:24px;background:radial-gradient(110% 120% at 80% 60%,#4d7a50,#2b5230 55%,#1e3f20);color:#f4f2ec;text-decoration:none;min-height:clamp(250px,40vw,330px);padding:24px;transition:scale .2s cubic-bezier(.22,1,.36,1)}
-.work:active{scale:.985}.work:focus-visible,a:focus-visible{outline:3px solid #1b1d22;outline-offset:4px}
-.work b{display:block;font-size:clamp(28px,4vw,40px);font-weight:750;letter-spacing:-.03em;line-height:1.05}.work p{margin-top:6px;max-width:11em;color:#dde3d6}
-.work i{position:absolute;z-index:1;left:24px;bottom:24px;font-style:normal;font-weight:650;background:#f4f2ec;color:#1e3f20;border-radius:12px;padding:12px 18px}
-.work img{position:absolute;right:-90px;bottom:-60px;width:clamp(330px,46vw,520px);height:auto}
-footer{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:center;justify-content:space-between}footer p{font-size:15px;color:#565a63}
-footer a{color:inherit;font-weight:600;text-underline-offset:4px;display:inline-block;padding:10px 0}
-@media(max-width:560px){.work img{right:-130px;bottom:-34px}}
-@media(prefers-reduced-motion:reduce){.work{transition:none}}
+:root{--ink:#1b1d22;--soft:#565a63;--paper:#f6f5f1;--green:#1e3f20;--cream:#f4f2ec;--line:#d6d6cd}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--paper);color:var(--ink);font:18px/1.5 Bricolage,system-ui,sans-serif;padding:max(28px,env(safe-area-inset-top)) clamp(20px,6vw,72px) max(28px,env(safe-area-inset-bottom));max-width:1180px;margin:0 auto}
+a{color:inherit;text-underline-offset:.2em;text-decoration-thickness:.08em}
+a:focus-visible,button:focus-visible{outline:3px solid currentColor;outline-offset:4px;border-radius:4px}
+h1{font-weight:800;letter-spacing:-.045em;line-height:.9;font-size:clamp(68px,21.5vw,168px)}
+h1>span{display:block}
+/* The surname was a dashed outline while this site was being built. Now it gets filled in. */
+h1 svg{display:block;width:100%;height:1.02em;overflow:visible}
+h1 text{font:800 1em Bricolage,system-ui,sans-serif;letter-spacing:-.045em}
+.plan{fill:none;stroke:var(--ink);stroke-width:.014em;stroke-dasharray:.055em .04em;stroke-linecap:round;opacity:0}
+.built{fill:var(--ink)}
+@media(prefers-reduced-motion:no-preference){
+.plan{animation:plan 2s linear}
+.built{animation:fill 1.3s .6s cubic-bezier(.65,0,.25,1) backwards}
+@keyframes plan{0%,90%{opacity:1}to{opacity:0}}
+@keyframes fill{from{clip-path:inset(-20% 100% -20% 0)}to{clip-path:inset(-20% -5% -20% 0)}}
+}
+.intro{margin-top:clamp(24px,4vw,40px);font-size:clamp(21px,2.6vw,28px);line-height:1.35;letter-spacing:-.01em;max-width:30em;text-wrap:pretty}
+.links{display:flex;flex-wrap:wrap;gap:4px 28px;margin-top:14px;font-weight:650}
+.links a{padding:10px 0}
+.work{margin-top:clamp(36px,6vw,64px);border-radius:24px;background:radial-gradient(110% 120% at 80% 60%,#4d7a50,#2b5230 55%,#1e3f20);color:var(--cream);padding:clamp(24px,4vw,48px);display:grid;grid-template-columns:1fr minmax(0,440px);gap:32px clamp(32px,6vw,80px);align-items:center}
+.work h2{font-size:clamp(36px,5vw,56px);font-weight:750;letter-spacing:-.035em;line-height:1}
+.work p{margin-top:16px;max-width:27em;color:#e2e8dc;text-wrap:pretty}
+.open{font-weight:650;text-decoration:none;background:var(--cream);color:var(--green);border-radius:12px;padding:12px 20px;transition:scale .2s cubic-bezier(.22,1,.36,1)}
+.open:active{scale:.97}
+.open:focus-visible{outline-color:var(--cream);border-radius:12px}
+.go{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:28px}
+.code{padding:12px 0;font-weight:600}
+.ask{display:flex;gap:16px;justify-content:space-between;align-items:center;min-height:56px;margin-top:10px;line-height:1.35}
+.ask output{text-wrap:pretty}
+.ask button{flex:none;font:650 16px/1.2 Bricolage,system-ui,sans-serif;color:var(--cream);background:#16301899;border:0;border-radius:10px;padding:13px 15px;cursor:pointer}
+.ask button:disabled{opacity:.5;cursor:default}
+.ask button:focus-visible{border-radius:10px}
+#board{display:block;width:100%;height:auto;border-radius:10px;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.pc{transition:transform .42s cubic-bezier(.3,.9,.3,1),opacity .2s .2s}
+.pc.held{transition:none}.pc.gone{opacity:0;pointer-events:none}
+.pc .shape,.pc use{stroke-width:5;stroke-linejoin:round;stroke-linecap:round}
+.w{fill:#fff;stroke:#1a2c1d;color:#1a2c1d}.b{fill:#1a2c1d;stroke:#a9cba2}
+.line{fill:none}
+.live .w{cursor:grab;touch-action:none}
+#from,#to{fill:#f2c94c;opacity:0}#from.on,#to.on{opacity:.72}
+section h2{font-size:clamp(28px,3.4vw,38px);font-weight:750;letter-spacing:-.03em;line-height:1.1}
+.more,.about{margin-top:clamp(56px,8vw,96px)}
+.row{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:4px clamp(24px,5vw,64px);padding:24px 0;border-top:1px solid var(--line)}
+.more h2,.about h2{margin-bottom:24px}
+.row h3,.row dt{font-size:20px;font-weight:700;letter-spacing:-.01em;line-height:1.35}
+.row p,.row dd{max-width:36em;text-wrap:pretty}
+.row small{display:block;font-size:16px;color:var(--soft);font-weight:400;letter-spacing:0}
+footer{margin-top:clamp(48px,7vw,80px);border-top:1px solid var(--line);padding-top:16px;display:flex;flex-wrap:wrap;gap:4px 24px;align-items:center;justify-content:space-between}
+footer .links{margin:0}footer p{font-size:15px;color:var(--soft)}
+@media(max-width:820px){.work{grid-template-columns:1fr}}
+@media(max-width:600px){.row{grid-template-columns:1fr;gap:8px}.work{margin-inline:-8px}}
+@media(prefers-reduced-motion:reduce){.pc,.open{transition:none}}
 </style>
 </head>
 <body>
-<header><h1 aria-label="Aboudi Razzouk"><span aria-hidden="true">Aboudi</span><svg aria-hidden="true"><text y=".8em">Razzouk</text></svg></h1>
-<p class="note"><b>Developer</b>This site is under construction.</p></header>
-<a class="work" href="retrospect/"><b>Retrospect</b><p>See what went wrong in your chess games.</p><i>Open</i><img src="board.webp" alt="" width="1200" height="816"></a>
-<footer><a href="https://github.com/Aboudi1911">GitHub</a><p>Usage is counted anonymously.</p></footer>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><g id="k"><g class="shape"><path d="M37 54H63C63 65 67 72 72 80H28C33 72 37 65 37 54Z"/><path d="M46.5 3h7a2 2 0 0 1 2 2v5h5a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-5v8H44.500v-8h-5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h5V5a2 2 0 0 1 2-2Z"/><path d="M36 54C22 45 22 28 38 26H62C78 28 78 45 64 54Z"/><rect x="33" y="48" width="34" height="9" rx="4.5"/><rect x="21" y="79" width="58" height="13" rx="6.5"/></g></g><g id="q"><g class="shape"><path d="M37 54H63C63 65 67 72 72 80H28C33 72 37 65 37 54Z"/><path d="M35 54L20 28L37 38L50 17L63 38L80 28L65 54Z"/><circle cx="19" cy="25" r="6"/><circle cx="50" cy="14" r="6"/><circle cx="81" cy="25" r="6"/><rect x="33" y="48" width="34" height="9" rx="4.5"/><rect x="21" y="79" width="58" height="13" rx="6.5"/></g></g><g id="r"><g class="shape"><path d="M33 42H67C67 58 69 70 73 80H27C31 70 33 58 33 42Z"/><path d="M26 24a4 4 0 0 1 4-4h5a4 4 0 0 1 4 4v5h6v-5a4 4 0 0 1 4-4h2a4 4 0 0 1 4 4v5h6v-5a4 4 0 0 1 4-4h5a4 4 0 0 1 4 4v15a7 7 0 0 1-7 7H33a7 7 0 0 1-7-7Z"/><rect x="21" y="79" width="58" height="13" rx="6.5"/></g></g><g id="b"><g class="shape"><path d="M37 54H63C63 65 67 72 72 80H28C33 72 37 65 37 54Z"/><circle cx="50" cy="13" r="6"/><path d="M50 18C65 27 72 42 63 53H37C28 42 35 27 50 18Z"/><rect x="33" y="48" width="34" height="9" rx="4.5"/><rect x="21" y="79" width="58" height="13" rx="6.5"/></g><g class="line"><path d="M50 28v14M43 35h14"/></g></g><g id="n"><g class="shape"><path d="M35 80C34 66 49 60 49 49C43 53 38 52 33 57C28 62 19 57 20 49C21 41 29 36 32 28C34 22 38 20 40 11C40 8 44 8 46 10L53 17C70 20 79 37 76 58C75 67 71 73 70 80Z"/><rect x="21" y="79" width="58" height="13" rx="6.5"/></g><g class="line"><path d="M60 30C67 38 68 48 65 60"/><circle cx="43" cy="32" r="1.6"/></g></g><g id="p"><g class="shape"><path d="M38 54H62C62 65 66 73 71 80H29C34 73 38 65 38 54Z"/><circle cx="50" cy="36" r="14.5"/><rect x="33" y="49" width="34" height="9" rx="4.5"/><rect x="21" y="79" width="58" height="13" rx="6.5"/></g></g></defs></svg>
+<header>
+<h1 aria-label="Aboudi Razzouk"><span aria-hidden="true">Aboudi</span><svg aria-hidden="true"><text class="plan" y=".8em">Razzouk</text><text class="built" y=".8em">Razzouk</text></svg></h1>
+<p class="intro">I’m a second-year Computer Science student at the University of Edinburgh, looking for a tech internship or spring week.</p>
+<nav class="links" aria-label="Profiles"><a href="https://www.linkedin.com/in/aboudi-razzouk" data-count="to-linkedin">LinkedIn</a><a href="https://github.com/Aboudi1911" data-count="to-github">GitHub</a></nav>
+</header>
+<main>
+<section class="work" aria-labelledby="retrospect">
+<div>
+<h2 id="retrospect">Retrospect</h2>
+<p>See what went wrong in your finished chess games, in pictures, then practise the moves you missed.</p>
+<p>It works with Chess.com and Lichess. The chess engine runs in your own browser, so there’s no account to make. There’s also an extension for Chrome and Firefox. I set the requirements and built it with Claude.</p>
+<div class="go"><a class="open" href="retrospect/" data-count="to-retrospect">Open Retrospect</a><a class="code" href="https://github.com/Aboudi1911/retrospect" data-count="to-github">See the code</a></div>
+</div>
+<div>
+<svg id="board" viewBox="0 0 800 800" role="img" aria-label="Chess position with White to move and win in two: queen to b8, then rook to d8.">
+<defs><pattern id="sq" width="200" height="200" patternUnits="userSpaceOnUse"><path fill="#f2efe8" d="M0 0h200v200H0z"/><path fill="#7aa374" d="M100 0h100v100H100zM0 100h100v100H0z"/></pattern></defs>
+<rect width="800" height="800" fill="url(#sq)"/><rect id="from" width="100" height="100"/><rect id="to" width="100" height="100"/>
+<g class="pc b" data-sq="e8" style="transform:translate(400px,0px)"><use href="#k" transform="translate(5 7) scale(.9)"/></g>
+<g class="pc b" data-sq="f8" style="transform:translate(500px,0px)"><use href="#b" transform="translate(5 7) scale(.9)"/></g>
+<g class="pc b" data-sq="h8" style="transform:translate(700px,0px)"><use href="#r" transform="translate(5 7) scale(.9)"/></g>
+<g class="pc b" data-sq="a7" style="transform:translate(0px,100px)"><use href="#p" transform="translate(5 7) scale(.9)"/></g>
+<g class="pc b" data-sq="d7" style="transform:translate(300px,100px)"><use href="#n" transform="translate(5 7) scale(.9)"/></g>
+<g class="pc b" data-sq="f7" style="transform:translate(500px,100px)"><use href="#p" transform="translate(5 7) scale(.9)"/></g>
+<g class="pc b" data-sq="g7" style="transform:translate(600px,100px)"><use href="#p" transform="translate(5 7) scale(.9)"/></g>
+<g class="pc b" data-sq="h7" style="transform:translate(700px,100px)"><use href="#p" transform="translate(5 7) scale(.9)"/></g>
+<g class="pc b" data-sq="e6" style="transform:translate(400px,200px)"><use href="#q" transform="translate(5 7) scale(.9)"/></g>
+<g class="pc b" data-sq="e5" style="transform:translate(400px,300px)"><use href="#p" transform="translate(5 7) scale(.9)"/></g>
+<g class="pc w" data-sq="g5" style="transform:translate(600px,300px)"><use href="#b" transform="translate(5 7) scale(.9)"/></g>
+<g class="pc w" data-sq="e4" style="transform:translate(400px,400px)"><use href="#p" transform="translate(5 7) scale(.9)"/></g>
+<g class="pc w" data-sq="b3" style="transform:translate(100px,500px)"><use href="#q" transform="translate(5 7) scale(.9)"/></g>
+<g class="pc w" data-sq="a2" style="transform:translate(0px,600px)"><use href="#p" transform="translate(5 7) scale(.9)"/></g>
+<g class="pc w" data-sq="b2" style="transform:translate(100px,600px)"><use href="#p" transform="translate(5 7) scale(.9)"/></g>
+<g class="pc w" data-sq="c2" style="transform:translate(200px,600px)"><use href="#p" transform="translate(5 7) scale(.9)"/></g>
+<g class="pc w" data-sq="f2" style="transform:translate(500px,600px)"><use href="#p" transform="translate(5 7) scale(.9)"/></g>
+<g class="pc w" data-sq="g2" style="transform:translate(600px,600px)"><use href="#p" transform="translate(5 7) scale(.9)"/></g>
+<g class="pc w" data-sq="h2" style="transform:translate(700px,600px)"><use href="#p" transform="translate(5 7) scale(.9)"/></g>
+<g class="pc w" data-sq="c1" style="transform:translate(200px,700px)"><use href="#k" transform="translate(5 7) scale(.9)"/></g>
+<g class="pc w" data-sq="d1" style="transform:translate(300px,700px)"><use href="#r" transform="translate(5 7) scale(.9)"/></g>
+</svg>
+<div class="ask"><output id="say">White can force checkmate in two moves.</output><button id="play" type="button" hidden>Show me</button></div>
+</div>
+</section>
+<section class="more">
+<h2>Other projects</h2>
+<div class="row"><h3>MIPS processor simulator<small>C, November 2026</small></h3><p>A MIPS32 processor simulated in C. I implemented its instruction set, taking it from 6 instructions to 49, including delay slots, byte and half-word memory access, and interrupts. It’s university coursework, so the code stays private.</p></div>
+<div class="row"><h3><a href="https://github.com/GhostaNero/Hackathon" data-count="to-github">Is It Dark Outside?</a><small>JavaScript, November 2025</small></h3><p>A website that answers one simple question, once you’ve beaten a run of absurd CAPTCHAs. I built two of them: a ball that fights you as you drag it, and one you solve by ear. We came 4th of 11 teams at the Anthropic x Edinburgh AI Hackathon.</p></div>
+<div class="row"><h3>SIG Suggestion Bot<small>Python, March 2026</small></h3><p>A Discord bot that asks new members of Edinburgh’s computing society what they’re into, then matches them to its 12 interest groups. I led the build and taught my teammates Git at the CompSoc Academic Family Hackathon.</p></div>
+<div class="row"><h3><a href="https://github.com/Aboudi1911/Python-Block-Blast" data-count="to-github">Python Block Blast</a><small>Python, Tkinter, March 2025</small></h3><p>A block puzzle on an 8 by 8 grid. It previews where each shape will land, clears full rows and columns, and keeps a top 10 that opens as a web page.</p></div>
+</section>
+<section class="about">
+<h2>About me</h2>
+<dl>
+<div class="row"><dt>University of Edinburgh<small>2025 to 2029</small></dt><dd>BEng Computer Science. I’m in the competitive coding group, and competed in the UK and Ireland Programming Contest in 2026.</dd></div>
+<div class="row"><dt>Languages and tools</dt><dd>Python, Java, C, C++, JavaScript, Haskell, SQL, HTML and MIPS assembly, with Git and Linux. I speak English and Arabic.</dd></div>
+<div class="row"><dt>Leonardo UK<small>October 2025</small></dt><dd>Soldered and assembled a sonar distance sensor with a project team and presented it to the judges, earning a Bronze Industrial Cadet award.</dd></div>
+<div class="row"><dt>Edinburgh Leisure<small>May 2026 to now</small></dt><dd>Part-time welcome host, looking after 10 to 15 group bookings a day.</dd></div>
+<div class="row"><dt>The Royal High School<small>2023 to 2025</small></dt><dd>Elected House Captain for around 400 students, and led the pupil panel that interviewed new teachers.</dd></div>
+</dl>
+</section>
+</main>
+<footer><nav class="links" aria-label="Get in touch"><a href="https://www.linkedin.com/in/aboudi-razzouk" data-count="to-linkedin">Message me on LinkedIn</a></nav><p>Usage is counted anonymously.</p></footer>
+<script src="puzzle.js" defer></script>
 <script src="counts.js" defer></script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"0e7a9acc5bee4de6ab75116899e3f170","spa":false}'></script>
 </body>

@@ -10,6 +10,7 @@ const NAMES = {
   'visit': 'Visits to the front page',
   'to-retrospect': 'Clicks through to Retrospect',
   'to-github': 'Clicks through to GitHub',
+  'to-linkedin': 'Clicks through to LinkedIn',
 };
 const SENT = Object.keys(NAMES).filter(n => n !== 'positions'); // that one comes along with a review
 const ROBOT = /bot|crawl|spider|slurp|headless|lighthouse|preview|curl|wget|python/i;

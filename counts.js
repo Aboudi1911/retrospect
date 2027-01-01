@@ -6,5 +6,4 @@ function count(name) {
   fetch('/api/count', { method: 'POST', body: JSON.stringify({ name }), keepalive: true }).catch(() => {});
 }
 count('visit');
-document.querySelector('.work').addEventListener('click', () => count('to-retrospect'));
-document.querySelector('footer a').addEventListener('click', () => count('to-github'));
+for (const a of document.querySelectorAll('a[data-count]')) a.addEventListener('click', () => count(a.dataset.count));
