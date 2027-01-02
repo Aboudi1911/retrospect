@@ -1,10 +1,13 @@
 <h1 align="center"><img src="docs/banner.png" alt="Retrospect"></h1>
 <p align="center">Look back at your game, in pictures.<br>Free, private, and it runs entirely on your computer.</p>
+<p align="center"><a href="https://github.com/Aboudi1911/retrospect/raw/main/downloads/retrospect-chrome.zip"><img src="docs/button-chrome.svg" width="260" alt="Download for Chrome. Store review pending"></a>&nbsp;&nbsp;<a href="https://github.com/Aboudi1911/retrospect/raw/main/downloads/retrospect-firefox.zip"><img src="docs/button-firefox.svg" width="260" alt="Download for Firefox. Store review pending"></a></p>
 <p align="center"><a href="#install">Install</a> · <a href="#use-it">Use it</a> · <a href="#good-to-know">Good to know</a> · <a href="PRIVACY.md">Privacy</a></p>
 
 ![A blunder shown on the board, with what it cost beside it](showcase/computer/2-mistake.png)
 
 ## Install
+
+The buttons above download the extension. Until the stores finish their review, add it by hand:
 
 ### Chrome, Edge or Brave
 
